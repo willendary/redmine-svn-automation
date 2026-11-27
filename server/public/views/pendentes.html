@@ -1,0 +1,169 @@
+<!-- View: Pendentes de merge -->
+<div class="topo">
+    <div>
+        <h1>Pendentes de merge</h1>
+        <p class="subtitulo">Acompanhe suas branches e leve cada entrega até o trunk.</p>
+    </div>
+    <div class="acoes-topo">
+        <button id="btn-atualizar" class="btn" type="button" data-icon="refresh">Atualizar pendências</button>
+        <button id="btn-config" class="btn secundario" type="button" title="Configurar conexão" data-icon="settings">Conexão</button>
+    </div>
+</div>
+
+<section id="card-config" class="card oculto">
+    <h2>Configurar Redmine</h2>
+    <p>
+        Informe a URL e sua API key do Redmine. A chave fica salva apenas neste computador.
+    </p>
+    <div class="config-grid">
+        <label class="campo">
+            URL
+            <input type="url" id="cfg-url">
+        </label>
+        <label class="campo">
+            API key
+            <input id="cfg-key" type="password" placeholder="Cole sua API key">
+        </label>
+    </div>
+    <div>
+        <button id="cfg-salvar" class="btn" type="button">Validar e salvar</button>
+        <span id="cfg-status"></span>
+    </div>
+</section>
+
+<div id="resumo" class="resumo"></div>
+
+<section class="card filters-card" aria-label="Filtros de pendências">
+    <div class="filter-top">
+        <div class="search-field">
+            <span data-icon-only="search"></span>
+            <input id="filtro-busca" type="search" aria-label="Buscar tarefas, assunto ou revisão" placeholder="Buscar tarefa, assunto ou revisão...">
+            <kbd class="search-shortcut">/</kbd>
+        </div>
+        <button id="limpar-filtros" class="filter-reset" type="button">Limpar filtros</button>
+    </div>
+    <div class="filtros">
+        <label>Responsável
+            <select id="filtro-responsavel"><option value="todos">Todos</option></select>
+        </label>
+        <label>Sistema
+            <select id="filtro-sistema">
+                <option value="todos">Todos</option>
+                <option value="financeiro">Financeiro</option>
+                <option value="skyboletos">Sky Boletos</option>
+                <option value="paineleletronico">Painel Eletrônico</option>
+            </select>
+        </label>
+        <label>Ano
+            <select id="filtro-ano"></select>
+        </label>
+        <label>Situação
+            <select id="filtro-situacao"><option value="todos">Todas</option></select>
+        </label>
+        <label>Versão
+            <select id="filtro-versao">
+                <option value="todas">Todas</option>
+                <option value="teste">Com versão de teste</option>
+                <option value="estavel">Com versão estável</option>
+                <option value="sem-teste">Sem versão de teste</option>
+            </select>
+        </label>
+    </div>
+    <div class="filter-bottom">
+        <label class="check" title="Só tarefas fechadas ou com versão de teste — as que já podem ir para o trunk">
+            <input type="checkbox" id="filtro-prontas"> Apenas prontas para merge
+        </label>
+        <label class="check">
+            <input type="checkbox" id="filtro-mescladas"> Mostrar mescladas
+        </label>
+    </div>
+</section>
+
+<div id="aviso" class="aviso oculto"></div>
+
+<div id="carregando" class="carregando oculto" role="status" aria-live="polite">
+    <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:16px">
+        <span class="spinner"></span>
+        <span>Varrendo SVN e Redmine...</span>
+    </div>
+    <div class="skeleton-row"></div>
+    <div class="skeleton-row"></div>
+    <div class="skeleton-row"></div>
+</div>
+
+<div class="section-heading">
+    <div>
+        <h2>Fila de entregas <span id="total-resultados" class="section-count">—</span></h2>
+        <p>Revise, confira e mescle suas alterações.</p>
+    </div>
+    <span id="ultima-atualizacao" class="section-meta" aria-live="polite">Aguardando atualização</span>
+</div>
+
+<div id="tabela-wrapper" class="tabela-wrapper">
+    <table id="tabela">
+        <thead>
+            <tr>
+                <th class="selecao"><input type="checkbox" id="marcar-todos" aria-label="Selecionar todas as tarefas"></th>
+                <th class="sortable" data-sort="taskId" aria-sort="none">Tarefa</th>
+                <th class="sortable" data-sort="assunto" aria-sort="none">Assunto</th>
+                <th class="sortable" data-sort="sistema" aria-sort="none">Sistema / Versão</th>
+                <th class="sortable" data-sort="pendentes" aria-sort="none">Revisões</th>
+                <th class="sortable" data-sort="ultimaRevisao" aria-sort="none">Última revisão</th>
+                <th>Ações</th>
+            </tr>
+        </thead>
+        <tbody id="corpo"></tbody>
+    </table>
+    <div id="vazio" class="estado-vazio oculto">
+        <span class="empty-symbol" data-icon-only="check"></span>
+        <strong>Tudo certo por aqui</strong>
+        <p>Nenhuma pendência encontrada com os filtros selecionados.</p>
+        <div class="acoes-topo" style="margin-top:14px;justify-content:center">
+            <button class="btn" id="btn-vazio-atualizar" data-icon="refresh" type="button">Atualizar pendências</button>
+            <button class="btn secundario" id="btn-vazio-limpar" type="button">Limpar filtros</button>
+        </div>
+    </div>
+    <div id="acoes-lote" class="acoes-lote oculto" role="region" aria-label="Ações em lote">
+        <span id="lote-contagem" class="acoes-lote-contagem">0 selecionadas</span>
+        <button class="btn secundario pequeno" id="btn-lote-verificar" type="button">Verificar conteúdo</button>
+        <button class="btn secundario pequeno" id="btn-lote-copiar-urls" type="button">Copiar URLs</button>
+        <button class="btn secundario pequeno" id="btn-lote-marcar" type="button">Marcar mescladas</button>
+        <button class="btn secundario pequeno" id="btn-lote-csv" type="button">Exportar CSV</button>
+        <button class="btn secundario pequeno" id="btn-lote-limpar" type="button">Limpar seleção</button>
+    </div>
+    <div class="table-footer">
+        <span id="tabela-contagem">Consultando pendências...</span>
+        <span>Clique nas revisões para ver os detalhes da branch ou nos cabeçalhos para ordenar.</span>
+    </div>
+</div>
+
+<div id="modal-merge" class="overlay oculto">
+    <div class="modal">
+        <header>
+            <h2 id="merge-titulo">Mesclar para o trunk</h2>
+            <button id="merge-fechar" type="button" title="Fechar">&times;</button>
+        </header>
+        <div class="corpo">
+            <label>Origem (branch)
+                <input id="merge-origem" readonly>
+            </label>
+            <label>Caminho local do Trunk
+                <input id="merge-caminho" placeholder="C:\caminho\do\trunk">
+            </label>
+            <label>Revisões
+                <div id="merge-revisoes"></div>
+            </label>
+            <label>Comentário
+                <textarea id="merge-comentario"></textarea>
+            </label>
+            <div id="merge-dryrun-resultado" class="aviso oculto" style="margin-top:12px;"></div>
+        </div>
+        <footer>
+            <span id="merge-status" class="status"></span>
+            <button id="merge-dryrun" class="btn secundario" type="button">Testar Dry-Run</button>
+            <button id="merge-log" class="btn secundario" type="button">Abrir log (Tortoise)</button>
+            <button id="merge-cancelar" class="btn secundario" type="button">Cancelar</button>
+            <button id="merge-executar" class="btn" type="button" disabled>Executar merge</button>
+        </footer>
+    </div>
+</div>

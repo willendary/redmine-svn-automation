@@ -1,0 +1,45 @@
+<!-- View: Detalhes da tarefa -->
+<div class="topo">
+  <div>
+    <h1 id="titulo">Carregando tarefa...</h1>
+    <p class="subtitulo" id="subtitulo"></p>
+  </div>
+  <div class="acoes-topo">
+    <button class="btn secundario" id="gerar-commit" type="button" data-icon="copy">Gerar commit</button>
+    <button class="btn secundario" id="copiar-titulo" type="button" data-icon="copy">Copiar título</button>
+    <a class="btn secundario" id="link-redmine" data-icon="external" target="_blank" rel="noopener">Abrir no Redmine</a>
+    <button class="btn secundario" id="atualizar" type="button" data-icon="refresh">Atualizar</button>
+  </div>
+</div>
+
+<div id="resumo" class="resumo"></div>
+<div id="aviso"></div>
+
+<div class="detail-grid">
+  <div class="card" id="card-branch">
+    <span class="eyebrow">Controle de versões</span>
+    <h2>Branch da tarefa</h2>
+    <div id="branch-conteudo" class="meta">Procurando branch...</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="section-heading">
+    <div>
+      <h2>Fluxo da tarefa</h2>
+      <p>Acompanhe as tarefas relacionadas à sua entrega.</p>
+    </div>
+  </div>
+  <div class="tabela-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>Tarefa</th>
+          <th>Sprint</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="fluxo"></tbody>
+    </table>
+  </div>
+</div>

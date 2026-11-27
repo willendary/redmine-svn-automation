@@ -1,0 +1,161 @@
+/* Design System — Modals & Toasts */
+.modal-overlay, .overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(15, 35, 60, 0.62);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  z-index: 100000;
+}
+.modal, .overlay .modal {
+  width: 100%;
+  max-width: 660px;
+  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--blue);
+  border-radius: var(--radius);
+  box-shadow: 0 24px 48px rgba(15, 35, 60, 0.28);
+}
+.modal-header, .overlay .modal header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  border-bottom: 1px solid var(--line);
+  padding: 20px 24px;
+  background: var(--white);
+}
+.modal-header h3, .overlay .modal header h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.modal-header button, .overlay .modal header button {
+  display: grid;
+  place-items: center;
+  background: #f8fafc;
+  color: var(--muted);
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 20px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.modal-header button:hover, .overlay .modal header button:hover {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+html[data-theme="dark"] .modal-header button,
+html[data-theme="dark"] .overlay .modal header button {
+  background: #0d1e30;
+}
+.modal-body, .overlay .modal .corpo {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px 24px;
+  overflow: auto;
+}
+.modal-footer, .overlay .modal footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--line);
+  background: #f8fafc;
+}
+html[data-theme="dark"] .modal-footer, html[data-theme="dark"] .overlay .modal footer {
+  background: #0d1e30;
+}
+
+.toast {
+  position: fixed;
+  z-index: 100001;
+  right: 25px;
+  bottom: 25px;
+  max-width: 420px;
+  padding: 14px 20px;
+  border-radius: 12px;
+  background: #0e1d30;
+  color: #fff;
+  box-shadow: 0 12px 36px rgba(15, 35, 60, 0.3);
+  font-size: 13px;
+  font-weight: 500;
+}
+.toast.ok { background: #064e3b; border: 1px solid #059669; }
+.toast.erro { background: #7f1d1d; border: 1px solid #dc2626; }
+
+.notificacoes {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 100002;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+}
+.notificacao {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 16px;
+  border-radius: 12px;
+  background: #0e1d30;
+  color: #fff;
+  box-shadow: 0 12px 36px rgba(15, 35, 60, 0.3);
+  font-size: 13px;
+  font-weight: 500;
+  min-width: 260px;
+  max-width: 440px;
+  opacity: 1;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  animation: notifica-entrar 0.2s ease;
+}
+.notificacao.saindo {
+  opacity: 0;
+  transform: translateY(8px);
+}
+.notificacao-texto {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.45;
+}
+.notificacao-fechar {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  opacity: 0.8;
+  cursor: pointer;
+}
+.notificacao-fechar:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.14);
+}
+.notificacao.ok { background: #064e3b; border: 1px solid #059669; }
+.notificacao.erro { background: #7f1d1d; border: 1px solid #dc2626; }
+.notificacao.aviso { background: #9a5208; border: 1px solid #b45309; }
+@keyframes notifica-entrar { from { transform: translateY(16px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }

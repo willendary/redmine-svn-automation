@@ -2,7 +2,7 @@
 const { execFile } = require('child_process');
 const { promisify } = require('util');
 const { REPO_BASE, PROJECTS } = require('./projetos');
-const { executarLimitado } = require('./merge_pendentes');
+const { executarLimitado, caminhoSvn } = require('./merge_pendentes');
 
 const executarSvn = promisify(execFile);
 const TTL_CACHE = 5 * 60 * 1000;
@@ -10,7 +10,7 @@ const cache = new Map();
 
 async function caminhoExiste(url) {
     try {
-        await executarSvn('svn', ['info', url, '--non-interactive'], { maxBuffer: 1024 * 1024 });
+        await executarSvn(caminhoSvn(), ['info', url, '--non-interactive'], { maxBuffer: 1024 * 1024, windowsHide: true });
         return true;
     } catch (e) {
         return false;

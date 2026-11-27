@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sky Redmine Workspace</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=20261127-1">
+<meta name="theme-color" content="#005ca9">
+<link rel="manifest" href="/manifest.json">
+<link rel="stylesheet" href="/tailwind.css?v=20261127-1">
+<link rel="stylesheet" href="/interface.css?v=20261127-1">
+<script src="/comum.js?v=20261127-1"></script>
+<script src="/interface.js?v=20261127-1"></script>
+</head>
+<body>
+  <nav class="sidebar" id="nav" aria-label="Navegação principal"></nav>
+
+  <header class="topbar app-bar">
+    <div class="topbar-left">
+      <button class="icon-button menu-button menu-toggle" type="button" aria-label="Abrir navegação" aria-expanded="false" aria-controls="nav">☰</button>
+      <div class="topbar-label breadcrumb">
+        <span>Workspace</span>
+        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+        <strong id="bread-label">Pendentes de merge</strong>
+      </div>
+    </div>
+    <div class="topbar-right app-bar-right">
+      <button type="button" class="global-search-btn" id="globalSearchBtn" aria-label="Busca global">
+        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0"/></svg>
+        <span>Buscar...</span><kbd>Ctrl K</kbd>
+      </button>
+      <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Alternar tema"></button>
+      <time class="app-date"></time>
+      <span class="connection-state local-label online"><span class="status-dot online"></span><span>Ambiente local</span></span>
+    </div>
+  </header>
+
+  <div class="pagina pagina-larga" id="pagina-shell">
+    <main id="conteudo" tabindex="-1"></main>
+  </div>
+
+  <div id="modal-root"></div>
+
+  <script src="/router.js?v=20261127-1"></script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('/sw.js?v=20261127-1').catch(() => {});
+    }
+  </script>
+</body>
+</html>

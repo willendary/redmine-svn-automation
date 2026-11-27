@@ -33,16 +33,52 @@ async function pedirJson(url, opcoes = {}) {
 }
 
 function mostrarToast(mensagem, tipo = 'ok') {
-    const anterior = document.querySelector('.toast');
-    if (anterior) anterior.remove();
+    notificar(mensagem, tipo);
+}
+
+function notificar(mensagem, tipo = 'ok') {
+    let container = document.querySelector('.notificacoes');
+    if (!container) {
+        container = document.createElement('div');
+        container.className = 'notificacoes';
+        container.setAttribute('aria-live', 'polite');
+        document.body.appendChild(container);
+    }
+
+    while (container.children.length >= 4) {
+        container.firstElementChild?.remove();
+    }
 
     const elemento = document.createElement('div');
-    elemento.className = `toast ${tipo}`;
-    elemento.textContent = mensagem;
+    elemento.className = `notificacao ${tipo}`;
     elemento.setAttribute('role', tipo === 'erro' ? 'alert' : 'status');
-    document.body.appendChild(elemento);
 
-    setTimeout(() => elemento.remove(), 5000);
+    const texto = document.createElement('span');
+    texto.className = 'notificacao-texto';
+    texto.textContent = String(mensagem ?? '');
+    elemento.appendChild(texto);
+
+    let timerSaida = null;
+    let timerRemocao = null;
+    function remover() {
+        clearTimeout(timerSaida);
+        clearTimeout(timerRemocao);
+        if (!elemento.isConnected) return;
+        elemento.classList.add('saindo');
+        timerRemocao = setTimeout(() => elemento.remove(), 250);
+    }
+
+    const fechar = document.createElement('button');
+    fechar.type = 'button';
+    fechar.className = 'notificacao-fechar';
+    fechar.setAttribute('aria-label', 'Fechar notificação');
+    fechar.textContent = '✕';
+    fechar.addEventListener('click', remover);
+    elemento.appendChild(fechar);
+
+    container.appendChild(elemento);
+    timerSaida = setTimeout(remover, 5500);
+    return elemento;
 }
 
 function abrirModal(html) {

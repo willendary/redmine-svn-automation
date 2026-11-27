@@ -1,0 +1,93 @@
+/* Design System — Page Layout & Headings */
+.pagina, .pagina.pagina-larga {
+  display: block;
+  max-width: 1540px;
+  width: auto;
+  margin: 0 0 0 var(--sidebar);
+  padding: 108px 38px 48px;
+  min-height: 100vh;
+  transition: margin-left 0.24s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.page-heading, .topo, .config-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 26px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.eyebrow, .config-kicker {
+  color: var(--blue);
+  font-size: 10.5px;
+  font-weight: 750;
+  letter-spacing: 1.4px;
+  margin-bottom: 6px;
+  text-transform: uppercase;
+  display: inline-block;
+}
+
+.page-heading h1, .topo h1, .config-hero h1 {
+  font-size: 28px;
+  font-weight: 750;
+  letter-spacing: -0.8px;
+  color: var(--ink);
+  margin: 0 0 4px;
+}
+
+.page-description, .subtitulo, .config-hero p {
+  font-size: 13.5px;
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.acoes-topo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.section-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+}
+.section-heading h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 2px;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.section-heading p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.section-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--blue-soft);
+  color: var(--blue);
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.section-meta {
+  font-size: 12px;
+  color: var(--muted);
+}

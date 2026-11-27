@@ -1,0 +1,152 @@
+/* Design System — Responsive Overrides & Reduced Motion (imported last) */
+@media (min-width: 1600px) {
+  .pagina, .pagina.pagina-larga { padding-left: 48px; padding-right: 48px; }
+  .topbar, .app-bar { padding: 0 48px; }
+  .task-subject { font-size: 14.5px; }
+}
+
+@media (max-width: 1200px) {
+  .resumo, .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 12px !important; }
+  .filtros { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .config-layout { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 960px) {
+  .sidebar, .pagina > nav { width: 236px; }
+  .pagina, .pagina.pagina-larga { margin-left: 236px; padding: 98px 24px 32px; }
+  .topbar, .app-bar { left: 236px; padding: 0 24px; }
+  body.sidebar-collapsed .sidebar { width: 88px; }
+  body.sidebar-collapsed .pagina, body.sidebar-collapsed .pagina.pagina-larga { margin-left: 88px; }
+  body.sidebar-collapsed .app-bar { left: 88px; }
+  .connection-state, .local-label { display: none; }
+}
+
+@media (max-width: 768px) {
+  .timesheet-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 720px) {
+  .sidebar, .pagina > nav, body.sidebar-collapsed .sidebar {
+    transform: translateX(-100%);
+    transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    width: 264px;
+    box-shadow: 0 10px 40px rgba(15, 23, 42, 0.35);
+  }
+  body.nav-open .sidebar, body.nav-open .pagina > nav { transform: translateX(0); }
+  body.nav-open .nav-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 65;
+    background: rgba(7, 27, 54, 0.55);
+    border: 0;
+  }
+  body.sidebar-collapsed .brand-name,
+  body.sidebar-collapsed .sidebar-intro,
+  body.sidebar-collapsed .nav-label,
+  body.sidebar-collapsed .nav-text,
+  body.sidebar-collapsed .sidebar-footer-text { display: revert; }
+  body.sidebar-collapsed .brand { display: flex; }
+  body.sidebar-collapsed .sidebar-card {
+    width: auto;
+    margin: 18px 14px;
+    padding: 18px 14px;
+    border-radius: 22px;
+    background: var(--white);
+    border-color: var(--line);
+    box-shadow: 0 4px 20px rgba(22, 43, 69, 0.05);
+    align-items: stretch;
+  }
+  body.sidebar-collapsed .nav-group { align-items: stretch; gap: 4px; }
+  body.sidebar-collapsed .nav-group + .nav-group {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+  body.sidebar-collapsed .nav-button,
+  body.sidebar-collapsed .nav-links a {
+    width: 100%;
+    height: auto;
+    padding: 10px 12px;
+    justify-content: flex-start;
+    gap: 12px;
+    border-radius: 12px;
+  }
+  .pagina, .pagina.pagina-larga,
+  body.sidebar-collapsed .pagina,
+  body.sidebar-collapsed .pagina.pagina-larga {
+    margin-left: 0;
+    padding: 88px 16px 24px;
+  }
+  .topbar, .app-bar,
+  body.sidebar-collapsed .app-bar {
+    left: 0;
+    height: 65px;
+    padding: 0 18px;
+  }
+  .menu-button, .menu-toggle { display: grid; place-items: center; }
+  .page-heading, .topo, .config-hero {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+  }
+  .acoes-topo { width: 100%; }
+  .daily-overview {
+    flex-direction: column;
+    gap: 16px;
+    align-items: stretch;
+    padding: 18px 20px;
+  }
+  .daily-overview-progress {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+  .filtros {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    padding: 14px;
+  }
+  .filter-top, .filter-bottom { padding: 14px; }
+  .search-shortcut { display: none; }
+  .table-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+  .table-toolbar .search-field {
+    width: 100%;
+    max-width: none;
+  }
+  .heatmap-calendar {
+    --cell-size: 11px;
+    --cell-gap: 2px;
+  }
+  .notificacoes {
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+  }
+  .notificacao {
+    min-width: 0;
+    max-width: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .resumo, .stats-grid { grid-template-columns: 1fr !important; gap: 10px !important; }
+  .chip, .stat-card { min-height: 100px; padding: 16px; }
+  .chip strong, .stat-value { font-size: 24px; }
+  .chip .metric-icon, .stat-icon { display: none; }
+  .page-heading h1, .topo h1, .config-hero h1 { font-size: 22px; }
+  .topbar-label span:first-child { display: none; }
+  .timesheet-grid { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

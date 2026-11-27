@@ -14,7 +14,8 @@ const {
     caminhosAlteradosDaBranch,
     analisarResumoDiff,
     validarUrlBranch,
-    validarCaminhoDiff
+    validarCaminhoDiff,
+    caminhoSvn
 } = require('./merge_pendentes');
 
 const LOG_XML = `<?xml version="1.0" encoding="UTF-8"?>
@@ -218,4 +219,10 @@ test('branch recriada usa a criacao mais recente', () => {
     const branch = agruparBranches(parseLog(xml))[0];
     assert.strictEqual(branch.criacaoRevisao, 96);
     assert.deepStrictEqual([...branch.revisoes.keys()], [100]);
+});
+
+test('caminhoSvn retorna caminho valido para o executavel svn', () => {
+    const bin = caminhoSvn();
+    assert.strictEqual(typeof bin, 'string');
+    assert.ok(bin.length > 0);
 });

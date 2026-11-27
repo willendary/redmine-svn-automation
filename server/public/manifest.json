@@ -1,0 +1,16 @@
+{
+  "name": "Sky Redmine Workspace",
+  "short_name": "Sky Redmine",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f7fb",
+  "theme_color": "#005ca9",
+  "scope": "/",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

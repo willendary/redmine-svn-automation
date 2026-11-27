@@ -1,0 +1,14 @@
+/* Design System — Utilities */
+[hidden], .oculto { display: none !important; }
+.visualmente-oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+.nav-scrim { display: none; }

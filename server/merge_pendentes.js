@@ -54,11 +54,28 @@ async function salvarConfigRedmine({ url, apiKey }) {
 
 // --- SVN ---
 
+function caminhoSvn() {
+    const candidatos = [
+        process.env.SVN_PATH,
+        process.env.ProgramFiles && path.join(process.env.ProgramFiles, 'TortoiseSVN', 'bin', 'svn.exe'),
+        process.env['ProgramFiles(x86)'] && path.join(process.env['ProgramFiles(x86)'], 'TortoiseSVN', 'bin', 'svn.exe'),
+        'C:\\Program Files\\TortoiseSVN\\bin\\svn.exe',
+        'C:\\Program Files (x86)\\TortoiseSVN\\bin\\svn.exe'
+    ].filter(Boolean);
+
+    return candidatos.find(caminho => fs.existsSync(caminho)) || 'svn';
+}
+
 function executarSvn(args, maxBuffer = 40 * 1024 * 1024) {
     return new Promise((resolve, reject) => {
-        execFile('svn', args, { maxBuffer, windowsHide: true }, (erro, stdout, stderr) => {
+        execFile(caminhoSvn(), args, { maxBuffer, windowsHide: true }, (erro, stdout, stderr) => {
             if (erro) {
-                return reject(new Error(String(stderr || erro.message).split('\n')[0]));
+                const mensagem = erro.code === 'ENOENT'
+                    ? 'SVN CLI (svn.exe) não encontrado. Instale o TortoiseSVN com Command Line Client Tools.'
+                    : String(stderr || erro.message).split('\n')[0];
+                const falha = new Error(mensagem);
+                falha.code = erro.code;
+                return reject(falha);
             }
             resolve(stdout);
         });
@@ -662,6 +679,7 @@ async function obterBranchesSvn(anos, projetos) {
                 executarSvn(['log', `${REPO_BASE}/branches/${pasta}/${ano}`, '--xml', '-v', '--non-interactive'])
                     .catch(erro => {
                         logger('WARN', `[MERGE] Sem log para ${pasta}/${ano}: ${erro.message}`);
+                        if (erro.code === 'ENOENT') throw erro;
                         return '';
                     })
             );
@@ -673,6 +691,7 @@ async function obterBranchesSvn(anos, projetos) {
         executarSvn(['propget', 'svn:mergeinfo', '--xml', `${REPO_BASE}/trunk${subprojeto ? `/${subprojeto}` : ''}`, '--non-interactive'])
             .catch(erro => {
                 logger('WARN', `[MERGE] Sem mergeinfo em trunk/${subprojeto || '.'}: ${erro.message}`);
+                if (erro.code === 'ENOENT') throw erro;
                 return '';
             })
     );
@@ -828,5 +847,6 @@ module.exports = {
     mapearTarefa,
     coletarPendentes,
     limparCache,
-    definirLogger
+    definirLogger,
+    caminhoSvn
 };

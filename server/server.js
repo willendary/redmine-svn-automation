@@ -2,7 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const fs = require('fs');
 const path = require('path');
-const { exec, spawn } = require('child_process');
+const { execFile, spawn } = require('child_process');
 const util = require('util');
 const { REPO_BASE, PROJECTS } = require('./projetos');
 const mergePendentes = require('./merge_pendentes');
@@ -44,20 +44,26 @@ app.post('/clear-logs', (req, res) => {
     res.json({ success: true });
 });
 
-// Promisify exec para usar async/await
-const execAsync = util.promisify(exec);
+// Promisify execFile para chamar svn.exe diretamente sem depender do PATH da sessão
+const execFileAsync = util.promisify(execFile);
 
 mergePendentes.definirLogger(addLog);
 
 // Arquivos estáticos (tela de pendentes de merge)
 app.use(express.static(path.join(__dirname, 'public')));
 
-app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'pendentes.html')));
-app.get('/pendentes', (req, res) => res.sendFile(path.join(__dirname, 'public', 'pendentes.html')));
-app.get('/minhas-tarefas', (req, res) => res.sendFile(path.join(__dirname, 'public', 'minhas-tarefas.html')));
-app.get('/tarefa/:id', (req, res) => res.sendFile(path.join(__dirname, 'public', 'tarefa.html')));
-app.get('/config', (req, res) => res.sendFile(path.join(__dirname, 'public', 'config.html')));
-app.get('/logs', (req, res) => res.sendFile(path.join(__dirname, 'public', 'logs.html')));
+app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+app.get('/pendentes', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+app.get('/minhas-tarefas', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+app.get('/tarefa/:id', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+app.get('/config', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+app.get('/logs', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+
+// Redireciona URLs legadas (.html) para as rotas limpas da SPA
+app.get('/pendentes.html', (req, res) => res.redirect(302, '/pendentes'));
+app.get('/minhas-tarefas.html', (req, res) => res.redirect(302, '/minhas-tarefas'));
+app.get('/config.html', (req, res) => res.redirect(302, '/config'));
+app.get('/logs.html', (req, res) => res.redirect(302, '/logs'));
 
 // Configuração do Redmine usada pela tela de pendentes
 app.get('/config-redmine', (req, res) => {
@@ -334,6 +340,22 @@ app.get('/minhas-tarefas/visao-semanal', async (req, res) => {
     }
 });
 
+app.get('/minhas-tarefas/heatmap', async (req, res) => {
+    const config = mergePendentes.lerConfigRedmine();
+    if (!config.apiKey) {
+        return res.status(400).json({ error: 'API key do Redmine não configurada. Abra /config.' });
+    }
+
+    try {
+        const dias = Math.min(Math.max(Number(req.query.dias) || 90, 30), 365);
+        const heatmap = await redmine.obterHorasPorDia(dias);
+        res.json({ success: true, heatmap });
+    } catch (erro) {
+        addLog('ERROR', `[HORAS] Falha ao obter heatmap: ${erro.message}`);
+        res.status(500).json({ error: erro.message });
+    }
+});
+
 // Tarefas com revisões no SVN ainda não mescladas no trunk
 app.get('/merge-pendentes', async (req, res) => {
     try {
@@ -361,7 +383,11 @@ app.get('/merge-pendentes', async (req, res) => {
 async function svnList(url) {
     try {
         addLog('INFO', `[SVN] Listando (XML): ${url}`);
-        const { stdout } = await execAsync(`svn list "${url}" --xml --non-interactive`, { maxBuffer: 1024 * 1024 * 5 });
+        const { stdout } = await execFileAsync(
+            mergePendentes.caminhoSvn(),
+            ['list', url, '--xml', '--non-interactive'],
+            { maxBuffer: 1024 * 1024 * 5, windowsHide: true }
+        );
         
         const parser = new XMLParser({
             ignoreAttributes: false,
@@ -459,13 +485,13 @@ app.get('/list-tags', async (req, res) => {
     }
 });
 
-// Helper simples para exec callback
-function runSvnCallback(command, res, successCallback) {
-    addLog('INFO',`[CMD] ${command}`);
-    exec(command, { maxBuffer: 1024 * 1024 * 10 }, (error, stdout, stderr) => {
+// Helper simples para execFile callback
+function runSvnCallback(args, res, successCallback) {
+    addLog('INFO', `[CMD] svn ${args.join(' ')}`);
+    execFile(mergePendentes.caminhoSvn(), args, { maxBuffer: 1024 * 1024 * 10, windowsHide: true }, (error, stdout, stderr) => {
         if (error) {
-            addLog('ERROR',`[ERRO] Falha: ${error.message}`);
-            addLog('ERROR',`[STDERR] ${stderr}`);
+            addLog('ERROR', `[ERRO] Falha: ${error.message}`);
+            addLog('ERROR', `[STDERR] ${stderr}`);
             return res.status(500).json({ error: 'Erro no SVN', details: stderr || error.message });
         }
         successCallback(stdout);
@@ -505,10 +531,10 @@ app.post('/create-branch', (req, res) => {
             return res.json({ success: true, url: branchUrl, message: "Branch já existia." });
         }
 
-        const command = `svn copy "${sourceUrl}" "${branchUrl}" --parents -m "Automacao: Branch T${taskId} baseada em ${sourceTag || 'trunk'}" --non-interactive`;
+        const args = ['copy', sourceUrl, branchUrl, '--parents', '-m', `Automacao: Branch T${taskId} baseada em ${sourceTag || 'trunk'}`, '--non-interactive'];
 
-        runSvnCallback(command, res, (stdout) => {
-            addLog('INFO',`[SUCESSO] Branch criada: ${branchUrl}`);
+        runSvnCallback(args, res, (stdout) => {
+            addLog('INFO', `[SUCESSO] Branch criada: ${branchUrl}`);
             branches.limparCache();
             res.json({ success: true, url: branchUrl, output: stdout });
         });
@@ -518,7 +544,7 @@ app.post('/create-branch', (req, res) => {
 // Helper para verificar se um caminho existe
 async function checkSvnPath(url) {
     try {
-        await execAsync(`svn info "${url}" --non-interactive`, { stdio: 'ignore' });
+        await execFileAsync(mergePendentes.caminhoSvn(), ['info', url, '--non-interactive'], { windowsHide: true });
         return true;
     } catch (e) {
         return false;
@@ -558,9 +584,11 @@ app.get('/branch-log', async (req, res) => {
     addLog('INFO',`[LOG] Buscando histórico de: ${url}`);
     
     // Busca os últimos 50 commits, parando na cópia (criação da branch)
-    const command = `svn log "${url}" --xml --stop-on-copy --limit 50 --non-interactive`;
-
-    exec(command, { maxBuffer: 1024 * 1024 * 5 }, (error, stdout, stderr) => {
+    execFile(
+        mergePendentes.caminhoSvn(),
+        ['log', url, '--xml', '--stop-on-copy', '--limit', '50', '--non-interactive'],
+        { maxBuffer: 1024 * 1024 * 5, windowsHide: true },
+        (error, stdout, stderr) => {
         if (error) {
             addLog('ERROR',`[ERRO LOG] ${error.message}`);
             return res.status(500).json({ error: 'Erro ao buscar log', details: stderr || error.message });
@@ -600,9 +628,11 @@ app.get('/merge-preview', async (req, res) => {
     addLog('INFO',`[MERGE PREVIEW] Comparando: ${target} -> ${source}`);
     
     // Usamos diff --summarize para ver mudanças entre URLs sem precisar de working copy
-    const command = `svn diff --summarize "${target}" "${source}" --non-interactive`;
-    
-    exec(command, { maxBuffer: 1024 * 1024 * 5 }, (error, stdout, stderr) => {
+    execFile(
+        mergePendentes.caminhoSvn(),
+        ['diff', '--summarize', target, source, '--non-interactive'],
+        { maxBuffer: 1024 * 1024 * 5, windowsHide: true },
+        (error, stdout, stderr) => {
         if (error) {
             addLog('ERROR',`[ERRO PREVIEW] ${error.message}`);
             addLog('ERROR',`[STDERR] ${stderr}`);
