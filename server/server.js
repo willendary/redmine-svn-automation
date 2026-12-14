@@ -356,6 +356,22 @@ app.get('/minhas-tarefas/heatmap', async (req, res) => {
     }
 });
 
+app.get('/minhas-tarefas/sprints', async (req, res) => {
+    const config = mergePendentes.lerConfigRedmine();
+    if (!config.apiKey) {
+        return res.status(400).json({ error: 'API key do Redmine não configurada. Abra /config.' });
+    }
+
+    try {
+        const limite = Math.min(Math.max(Number(req.query.limite) || 6, 1), 24);
+        const sprints = await redmine.obterHistoricoSprints(limite);
+        res.json({ success: true, sprints });
+    } catch (erro) {
+        addLog('ERROR', `[HORAS] Falha ao obter histórico de sprints: ${erro.message}`);
+        res.status(500).json({ error: erro.message });
+    }
+});
+
 // Tarefas com revisões no SVN ainda não mescladas no trunk
 app.get('/merge-pendentes', async (req, res) => {
     try {

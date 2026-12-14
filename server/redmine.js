@@ -321,6 +321,46 @@ async function obterVisaoSemanal(dataRef = new Date()) {
     };
 }
 
+function parsearSprint(nome) {
+    const texto = String(nome || '').trim();
+    const match = texto.match(/^(\d{4})-(\d{1,2})\s*\((\d{2})\/(\d{2})\s+a\s+(\d{2})\/(\d{2})\)/i);
+    if (!match) return null;
+
+    const ano = Number(match[1]);
+    const numero = Number(match[2]);
+    const diaIni = match[3];
+    const mesIni = match[4];
+    const diaFim = match[5];
+    const mesFim = match[6];
+    const anoFim = Number(mesFim) < Number(mesIni) ? ano + 1 : ano;
+
+    return {
+        nome: texto,
+        codigo: `${match[1]}-${match[2].padStart(2, '0')}`,
+        ano,
+        numero,
+        inicio: `${ano}-${mesIni}-${diaIni}`,
+        fim: `${anoFim}-${mesFim}-${diaFim}`
+    };
+}
+
+function contarDiasUteis(inicioIso, fimIso) {
+    if (!inicioIso || !fimIso || inicioIso > fimIso) return 0;
+    const [anoIni, mesIni, diaIni] = inicioIso.split('-').map(Number);
+    const [anoFim, mesFim, diaFim] = fimIso.split('-').map(Number);
+    const cursor = new Date(anoIni, mesIni - 1, diaIni);
+    const fim = new Date(anoFim, mesFim - 1, diaFim);
+    let total = 0;
+
+    while (cursor <= fim) {
+        const diaSemana = cursor.getDay();
+        if (diaSemana !== 0 && diaSemana !== 6) total++;
+        cursor.setDate(cursor.getDate() + 1);
+    }
+
+    return total;
+}
+
 async function obterDadosSprintAtual() {
     const tarefas = await listarMinhasTarefas();
     const tarefaComSprint = tarefas.find(t => t.fixed_version && t.fixed_version.name);
@@ -330,20 +370,9 @@ async function obterDadosSprintAtual() {
         return { sprint: null, totalHoras: 0, totalEstimadas: 0, tarefasNaSprint: 0 };
     }
 
-    const match = sprintNome.match(/^(\d{4})-\d{2}\s*\((\d{2})\/(\d{2})\s+a\s+(\d{2})\/(\d{2})\)/i);
-    let from = null;
-    let to = null;
-
-    if (match) {
-        const ano = Number(match[1]);
-        const diaIni = match[2];
-        const mesIni = match[3];
-        const diaFim = match[4];
-        const mesFim = match[5];
-        const anoFim = Number(mesFim) < Number(mesIni) ? ano + 1 : ano;
-        from = `${ano}-${mesIni}-${diaIni}`;
-        to = `${anoFim}-${mesFim}-${diaFim}`;
-    }
+    const parsed = parsearSprint(sprintNome);
+    const from = parsed ? parsed.inicio : null;
+    const to = parsed ? parsed.fim : null;
 
     const tarefasNaSprint = tarefas.filter(t => t.fixed_version?.name === sprintNome);
     const estimadas = tarefasNaSprint.reduce((acc, t) => acc + (Number(t.estimated_hours) || 0), 0);
@@ -366,6 +395,123 @@ async function obterDadosSprintAtual() {
         totalEstimadas: Math.round(estimadas * 100) / 100,
         tarefasNaSprint: tarefasNaSprint.length
     };
+}
+
+async function obterHistoricoSprints(limite = 6, hoje = new Date()) {
+    const maxSprints = Math.min(Math.max(Number(limite) || 6, 1), 24);
+    const hojeIso = dataLocal(hoje);
+
+    const tarefasAbertas = await listarMinhasTarefas().catch(() => []);
+    const projetoIds = [...new Set(
+        tarefasAbertas
+            .map(t => t.project?.id)
+            .filter(id => id != null)
+    )];
+
+    if (projetoIds.length === 0) {
+        try {
+            const dadosUsuario = await requisitar('/users/current.json?include=memberships');
+            for (const m of dadosUsuario?.user?.memberships || []) {
+                if (m.project?.id != null && !projetoIds.includes(m.project.id)) {
+                    projetoIds.push(m.project.id);
+                }
+            }
+        } catch (_) {
+            // Ignora erro e tenta fallback via issues
+        }
+    }
+
+    const versoesBrutas = [];
+    if (projetoIds.length > 0) {
+        const resultados = await Promise.all(
+            projetoIds.map(id =>
+                requisitar(`/projects/${id}/versions.json`)
+                    .then(dados => dados.versions || [])
+                    .catch(() => [])
+            )
+        );
+        for (const lista of resultados) {
+            versoesBrutas.push(...lista);
+        }
+    }
+
+    if (versoesBrutas.length === 0) {
+        try {
+            const dadosIssues = await requisitar('/issues.json?assigned_to_id=me&status_id=*&sort=fixed_version:desc&limit=100');
+            for (const issue of dadosIssues?.issues || []) {
+                if (issue.fixed_version?.name) {
+                    versoesBrutas.push({
+                        id: issue.fixed_version.id,
+                        name: issue.fixed_version.name,
+                        status: null
+                    });
+                }
+            }
+        } catch (_) {
+            // Sem fallback adicional
+        }
+    }
+
+    const sprintsPorChave = new Map();
+    for (const versao of versoesBrutas) {
+        const parsed = parsearSprint(versao?.name);
+        if (!parsed) continue;
+        if (parsed.inicio > hojeIso) continue;
+
+        const chave = `${parsed.inicio}|${parsed.fim}`;
+        if (!sprintsPorChave.has(chave)) {
+            sprintsPorChave.set(chave, {
+                ...parsed,
+                status: versao.status || null
+            });
+        }
+    }
+
+    const sprintsSelecionadas = [...sprintsPorChave.values()]
+        .sort((a, b) => b.inicio.localeCompare(a.inicio) || b.fim.localeCompare(a.fim))
+        .slice(0, maxSprints);
+
+    if (sprintsSelecionadas.length === 0) {
+        return [];
+    }
+
+    const menorInicio = sprintsSelecionadas.reduce((min, s) => (s.inicio < min ? s.inicio : min), sprintsSelecionadas[0].inicio);
+    const maiorFim = sprintsSelecionadas.reduce((max, s) => (s.fim > max ? s.fim : max), sprintsSelecionadas[0].fim);
+
+    const entradas = await listarPaginado('/time_entries.json', 'time_entries', {
+        user_id: 'me',
+        from: menorInicio,
+        to: maiorFim
+    });
+
+    return sprintsSelecionadas.map(sprint => {
+        const entradasSprint = entradas.filter(e => e.spent_on >= sprint.inicio && e.spent_on <= sprint.fim);
+        const totalHoras = Math.round(somarHoras(entradasSprint) * 100) / 100;
+        const diasComRegistro = new Set(
+            entradasSprint
+                .filter(e => (Number(e.hours) || 0) > 0 && e.spent_on)
+                .map(e => e.spent_on)
+        ).size;
+        const diasUteis = contarDiasUteis(sprint.inicio, sprint.fim);
+        const metaHoras = diasUteis * 7;
+        const percentual = metaHoras > 0 ? Math.round((totalHoras / metaHoras) * 100) : 0;
+        const diferencaHoras = Math.round((totalHoras - metaHoras) * 100) / 100;
+
+        return {
+            nome: sprint.nome,
+            codigo: sprint.codigo,
+            inicio: sprint.inicio,
+            fim: sprint.fim,
+            status: sprint.status,
+            atual: hojeIso >= sprint.inicio && hojeIso <= sprint.fim,
+            totalHoras,
+            diasUteis,
+            metaHoras,
+            diasComRegistro,
+            percentual,
+            diferencaHoras
+        };
+    });
 }
 
 module.exports = {
@@ -396,6 +542,9 @@ module.exports = {
     atualizarTarefa,
     obterInicioEFimDaSemana,
     obterVisaoSemanal,
+    parsearSprint,
+    contarDiasUteis,
     obterDadosSprintAtual,
+    obterHistoricoSprints,
     CF_SKYRMTT_ID
 };

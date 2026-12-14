@@ -21,6 +21,7 @@
         let erroLancamentos = '';
         let dadosSemanais = null;
         let heatmapAbortController = null;
+        let sprintsAbortController = null;
 
         const el = id => container.querySelector('#' + id) || document.getElementById(id);
 
@@ -475,7 +476,7 @@
                     });
                     overlay.remove();
                     diaExpandido = null;
-                    await Promise.all([carregar(), carregarHeatmap()]);
+                    await Promise.all([carregar(), carregarHeatmap(), carregarHistoricoSprints()]);
                     const dataVisivel = dias.some(item => item.dia === dataEscolhida)
                         && (exibirFimDeSemana || !ehFimDeSemana(dataEscolhida));
                     if (dataVisivel) await carregarLancamentosDia(dataEscolhida);
@@ -600,6 +601,134 @@
             legend?.classList.remove('oculto');
         }
 
+        function formatarDataCurtaIso(iso) {
+            if (!iso) return '—';
+            const partes = String(iso).split('-');
+            if (partes.length !== 3) return iso;
+            return `${partes[2]}/${partes[1]}/${partes[0]}`;
+        }
+
+        function formatarDeltaHoras(delta) {
+            const valor = Number(delta) || 0;
+            if (Math.abs(valor) < 0.005) return 'na meta';
+            const sinal = valor > 0 ? '+' : '-';
+            return `${sinal}${formatarHoras(Math.abs(valor))}`;
+        }
+
+        async function carregarHistoricoSprints() {
+            const limiteSelect = el('sprints-limite');
+            const wrapper = el('sprints-wrapper');
+            const footer = el('sprints-footer');
+            if (!wrapper) return;
+
+            const limite = Number(limiteSelect?.value) || 6;
+            if (sprintsAbortController) sprintsAbortController.abort();
+            sprintsAbortController = new AbortController();
+            const spSignal = sprintsAbortController.signal;
+
+            try {
+                wrapper.innerHTML = '<div class="skeleton-row" style="height:120px;margin:20px 24px"></div>';
+                footer?.classList.add('oculto');
+                const resposta = await pedirJson(`/minhas-tarefas/sprints?limite=${limite}`, { signal: spSignal });
+                if (signal.aborted || spSignal.aborted) return;
+                renderizarHistoricoSprints(resposta?.sprints || []);
+            } catch (erro) {
+                if (erro.name === 'AbortError' || signal.aborted || spSignal.aborted) return;
+                wrapper.innerHTML = `<div class="estado-vazio"><strong>Não foi possível carregar o histórico de sprints</strong><p>${escapar(erro.message)}</p></div>`;
+                footer?.classList.add('oculto');
+            }
+        }
+
+        function renderizarHistoricoSprints(sprints) {
+            const wrapper = el('sprints-wrapper');
+            const footer = el('sprints-footer');
+            const summary = el('sprints-summary');
+            if (!wrapper) return;
+
+            if (!Array.isArray(sprints) || sprints.length === 0) {
+                wrapper.innerHTML = '<div class="estado-vazio"><strong>Nenhuma sprint encontrada</strong><p>Não foram encontradas sprints anteriores com datas válidas no Redmine.</p></div>';
+                footer?.classList.add('oculto');
+                return;
+            }
+
+            let somaHoras = 0;
+            const linhas = sprints.map(sprint => {
+                const totalHoras = Number(sprint.totalHoras) || 0;
+                const metaHoras = Number(sprint.metaHoras) || 0;
+                const diasUteis = Number(sprint.diasUteis) || 0;
+                const diasComRegistro = Number(sprint.diasComRegistro) || 0;
+                const percentual = sprint.percentual != null
+                    ? Number(sprint.percentual)
+                    : (metaHoras > 0 ? Math.round((totalHoras / metaHoras) * 100) : 0);
+                const diferenca = sprint.diferencaHoras != null
+                    ? Number(sprint.diferencaHoras)
+                    : Math.round((totalHoras - metaHoras) * 100) / 100;
+                const larguraBarra = Math.min(100, Math.max(0, percentual));
+                const atingiuMeta = metaHoras > 0 && totalHoras >= metaHoras;
+                const classeHoras = atingiuMeta
+                    ? 'horas-ok'
+                    : (sprint.atual ? 'sprint-horas-andamento' : (percentual < 85 ? 'horas-baixas' : ''));
+                const classeBarra = atingiuMeta
+                    ? 'meta-ok'
+                    : (!sprint.atual && percentual < 85 ? 'abaixo' : '');
+
+                somaHoras += totalHoras;
+
+                const periodoTexto = `${formatarDataCurtaIso(sprint.inicio)} a ${formatarDataCurtaIso(sprint.fim)}`;
+                const badgeAtual = sprint.atual ? '<span class="badge sprint-badge-atual">Atual</span>' : '';
+
+                return `
+                    <tr class="${sprint.atual ? 'sprint-row-atual' : ''}" data-sprint="${escapar(sprint.codigo || sprint.nome)}">
+                        <td>
+                            <div class="sprint-nome-cell">
+                                <strong>${escapar(sprint.codigo || sprint.nome)}</strong>
+                                ${badgeAtual}
+                            </div>
+                            <div class="meta">${escapar(sprint.nome)}</div>
+                        </td>
+                        <td>
+                            <div>${escapar(periodoTexto)}</div>
+                            <div class="meta">${diasUteis} dia(s) útil(eis)</div>
+                        </td>
+                        <td class="num">${diasComRegistro} / ${diasUteis}</td>
+                        <td>
+                            <div class="sprint-progresso">
+                                <div class="sprint-progresso-trilha" aria-hidden="true">
+                                    <div class="sprint-progresso-barra ${classeBarra}" style="width:${larguraBarra}%"></div>
+                                </div>
+                                <span class="sprint-progresso-pct">${percentual}%</span>
+                            </div>
+                        </td>
+                        <td class="num">
+                            <div class="${classeHoras}">${formatarHoras(totalHoras)}</div>
+                            <div class="meta">/ ${metaHoras}h (${escapar(formatarDeltaHoras(diferenca))})</div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            wrapper.innerHTML = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Sprint</th>
+                            <th>Período</th>
+                            <th class="num">Dias lançados</th>
+                            <th>Progresso</th>
+                            <th class="num">Horas</th>
+                        </tr>
+                    </thead>
+                    <tbody>${linhas}</tbody>
+                </table>
+            `;
+
+            const media = sprints.length > 0 ? Math.round((somaHoras / sprints.length) * 100) / 100 : 0;
+            if (summary) {
+                summary.innerHTML = `Média: <strong>${formatarHoras(media)}/sprint</strong> · Total: <strong>${formatarHoras(somaHoras)}</strong> em <strong>${sprints.length}</strong> sprint(s)`;
+            }
+            footer?.classList.remove('oculto');
+        }
+
         async function carregar() {
             const [dados, configuracao, semanal] = await Promise.all([
                 pedirJson('/minhas-tarefas/dados', { signal }),
@@ -641,6 +770,7 @@
                 if (erro.name !== 'AbortError') mostrarToast(erro.message, 'erro');
             });
             carregarHeatmap();
+            carregarHistoricoSprints();
         }, { signal });
 
         el('btn-completar-meta')?.addEventListener('click', () => {
@@ -686,6 +816,7 @@
         }, { signal });
 
         el('heatmap-periodo')?.addEventListener('change', () => carregarHeatmap(), { signal });
+        el('sprints-limite')?.addEventListener('change', () => carregarHistoricoSprints(), { signal });
 
         el('heatmap-wrapper')?.addEventListener('click', evento => {
             const cell = evento.target.closest('.heatmap-cell[data-dia]');
@@ -703,10 +834,12 @@
             el('meta-restante').textContent = 'Horas indisponíveis nesta consulta.';
         });
         carregarHeatmap();
+        carregarHistoricoSprints();
 
         cleanupAtual = () => {
             abortController.abort();
             heatmapAbortController?.abort();
+            sprintsAbortController?.abort();
             cleanupAtual = null;
         };
     }

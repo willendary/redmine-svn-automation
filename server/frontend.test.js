@@ -25,6 +25,13 @@ const routes = {
   '/minhas-tarefas/dados': { tarefas: [task], dias: [{ dia: '2026-11-11', horas: 3.6 }, { dia: '2026-11-10', horas: 7.5 }], totalHoje: 3.6, atividades: [{ id: 9, nome: 'Desenvolvimento', padrao: true }] },
   '/minhas-tarefas/visao-semanal': { semana: { totalSemana: 35, metaSemana: 35, dias: [{ nome: 'Segunda', dataIso: '2026-11-09', diaCurto: '09/11', horas: 7, atingiuMeta: true }, { nome: 'Terça', dataIso: '2026-11-10', diaCurto: '10/11', horas: 7, atingiuMeta: true }, { nome: 'Quarta', dataIso: '2026-11-11', diaCurto: '11/11', horas: 7, atingiuMeta: true }, { nome: 'Quinta', dataIso: '2026-11-12', diaCurto: '12/11', horas: 7, atingiuMeta: true }, { nome: 'Sexta', dataIso: '2026-11-13', diaCurto: '13/11', horas: 7, atingiuMeta: true }] }, sprint: { sprint: 'Sprint 2026.11', totalHoras: 35 } },
   '/minhas-tarefas/heatmap': { success: true, heatmap: [{ dia: hojeIso, horas: 3.6 }, { dia: ontemIso, horas: 7.5 }] },
+  '/minhas-tarefas/sprints': {
+    success: true,
+    sprints: [
+      { nome: '2026-23 (09/11 a 20/11)', codigo: '2026-23', inicio: '2026-11-09', fim: '2026-11-20', status: 'open', atual: true, totalHoras: 35, diasUteis: 10, metaHoras: 70, diasComRegistro: 5, percentual: 50, diferencaHoras: -35 },
+      { nome: '2026-22 (26/10 a 06/11)', codigo: '2026-22', inicio: '2026-10-26', fim: '2026-11-06', status: 'closed', atual: false, totalHoras: 71.5, diasUteis: 10, metaHoras: 70, diasComRegistro: 10, percentual: 102, diferencaHoras: 1.5 }
+    ]
+  },
   '/atividades-tempo': { atividades: [{ id: 9, nome: 'Desenvolvimento', padrao: true }] },
   '/tarefa/93555/dados': { tarefa: task, branch: { encontrada: true, url: 'https://svn.example/branches/T93555' }, fluxo: [task] },
   '/merge-pendentes': { branches: [branch], responsaveis: ['Dev'], redmine: { configurado: true }, geradoEm: '2026-11-11T15:00:00Z' },
@@ -190,6 +197,22 @@ test('tarefas: resumo, meta, heatmap carregam; busca funciona; histórico preser
   assert.equal(document.getElementById('meta-progresso').value, 3.6);
   assert.equal(document.querySelectorAll('#resumo .chip').length, 4);
   assert.equal(document.querySelector('.task-subject').textContent, longSubject);
+
+  // Verifica histórico de sprints carregado e seletor de quantidade
+  const linhasSprints = document.querySelectorAll('#sprints-wrapper tbody tr');
+  assert.equal(linhasSprints.length, 2);
+  assert.ok(linhasSprints[0].classList.contains('sprint-row-atual'));
+  assert.match(linhasSprints[0].textContent, /2026-23/);
+  assert.match(linhasSprints[0].textContent, /Atual/);
+  assert.match(linhasSprints[1].textContent, /2026-22/);
+  assert.match(linhasSprints[1].textContent, /71,50h/);
+  assert.match(document.getElementById('sprints-summary').textContent, /106,50h/);
+
+  const limiteSprints = document.getElementById('sprints-limite');
+  limiteSprints.value = '12';
+  limiteSprints.dispatchEvent(new window.Event('change'));
+  await flush(40);
+  assert.ok(requests.some(r => r.pathname === '/minhas-tarefas/sprints' && r.search === '?limite=12'));
 
   // Verifica heatmap carregado automaticamente com os dias corretos
   const celulaHoje = document.querySelector(`.heatmap-cell[data-dia="${hojeIso}"]`);
