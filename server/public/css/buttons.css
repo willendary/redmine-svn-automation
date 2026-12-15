@@ -50,8 +50,15 @@
   box-shadow: 0 3px 8px rgba(0, 92, 169, 0.12);
 }
 html[data-theme="dark"] .button.secondary, html[data-theme="dark"] .btn.secundario {
+  background: var(--white);
   border-color: var(--line);
   color: #cbd5e1;
+}
+html[data-theme="dark"] .button.secondary:hover:not(:disabled), html[data-theme="dark"] .btn.secundario:hover:not(:disabled) {
+  background: #173354;
+  border-color: var(--blue);
+  color: var(--blue);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3);
 }
 
 .button.danger, .btn.perigo {
@@ -64,6 +71,14 @@ html[data-theme="dark"] .button.secondary, html[data-theme="dark"] .btn.secundar
   background: #fee2e2;
   border-color: #e5a3a8;
   color: #b91c1c;
+}
+html[data-theme="dark"] .button.danger, html[data-theme="dark"] .btn.perigo {
+  border-color: #6b242c;
+}
+html[data-theme="dark"] .button.danger:hover:not(:disabled), html[data-theme="dark"] .btn.perigo:hover:not(:disabled) {
+  background: #4c1d24;
+  border-color: #f87171;
+  color: #fecaca;
 }
 
 .button.teal, .btn.verde {
@@ -132,5 +147,20 @@ html[data-theme="dark"] .button.secondary, html[data-theme="dark"] .btn.secundar
 .btn-pendentes.parcial {
   background: var(--blue-soft);
   border-color: #cfe3f9;
+  color: var(--blue);
+}
+html[data-theme="dark"] .btn-pendentes {
+  background: var(--amber-soft);
+  border-color: #78521a;
+  color: var(--amber);
+}
+html[data-theme="dark"] .btn-pendentes.mesclado {
+  background: var(--teal-soft);
+  border-color: #1c5b53;
+  color: var(--teal);
+}
+html[data-theme="dark"] .btn-pendentes.parcial {
+  background: var(--blue-soft);
+  border-color: #264d75;
   color: var(--blue);
 }

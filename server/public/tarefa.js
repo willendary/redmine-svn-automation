@@ -10,8 +10,16 @@
         const { signal } = abortController;
         const taskId = String(ctx.params?.id || container.dataset.tarefaId || window.location.pathname.split('/').pop()).replace(/\D/g, '');
         let dados = null;
+        let paginaFluxo = 1;
+        let porPaginaFluxo = 8;
 
         const el = id => container.querySelector('#' + id) || document.getElementById(id);
+
+        inicializarAbas(container, {
+            grupo: 'tarefa',
+            padrao: 'branch',
+            signal
+        });
 
         function tarefaAtual() {
             return dados ? dados.tarefa : null;
@@ -56,6 +64,9 @@
             ];
             if (tarefa.versaoTeste) chips.push(`<span class="chip">Versão teste: <strong>${escapar(tarefa.versaoTeste)}</strong></span>`);
             if (tarefa.versaoEstavel) chips.push(`<span class="chip">Versão estável: <strong>${escapar(tarefa.versaoEstavel)}</strong></span>`);
+            if (dados?.qs?.id) {
+                chips.push(`<a class="chip destaque" href="${escapar(dados.qs.url)}" target="_blank" rel="noopener" style="text-decoration:none;">QS #${escapar(dados.qs.id)}: <strong>${escapar(dados.qs.status || 'No QS')}</strong></a>`);
+            }
             el('resumo').innerHTML = chips.join('');
         }
 
@@ -99,9 +110,14 @@
         function renderizarFluxo() {
             const corpo = el('fluxo');
             const fluxo = (dados && dados.fluxo) || [];
+            const badge = el('badge-tab-fluxo');
+            if (badge) badge.textContent = String(fluxo.length);
 
-            corpo.innerHTML = fluxo.length > 0
-                ? fluxo.map(item => {
+            const pag = paginarLista(fluxo, paginaFluxo, porPaginaFluxo);
+            paginaFluxo = pag.pagina;
+
+            corpo.innerHTML = pag.itensPagina.length > 0
+                ? pag.itensPagina.map(item => {
                     const atual = String(item.id) === String(taskId);
                     return `<tr>
                         <td>
@@ -118,6 +134,17 @@
                     </tr>`;
                 }).join('')
                 : '<tr><td colspan="3" class="meta">Nenhuma tarefa relacionada por cópia.</td></tr>';
+
+            renderizarPaginacao(el('paginacao-fluxo'), {
+                total: fluxo.length,
+                pagina: paginaFluxo,
+                porPagina: porPaginaFluxo,
+                opcoesTamanho: [8, 15, 30, 0],
+                rotuloSingular: 'tarefa relacionada',
+                rotuloPlural: 'tarefas relacionadas',
+                onMudarPagina: p => { paginaFluxo = p; renderizarFluxo(); },
+                onMudarTamanho: t => { porPaginaFluxo = t; paginaFluxo = 1; renderizarFluxo(); }
+            });
         }
 
         function renderizar() {

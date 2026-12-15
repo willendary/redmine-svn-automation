@@ -80,6 +80,30 @@ html[data-theme="dark"] .overlay .modal header button {
 html[data-theme="dark"] .modal-footer, html[data-theme="dark"] .overlay .modal footer {
   background: #0d1e30;
 }
+html[data-theme="dark"] .campo-leitura {
+  background: #0d1e30;
+  border-color: var(--line);
+  color: var(--ink);
+}
+html[data-theme="dark"] .overlay .modal input[readonly] {
+  background: #0d1e30;
+  color: var(--muted);
+}
+html[data-theme="dark"] .overlay .modal label {
+  color: var(--muted);
+}
+html[data-theme="dark"] .merge-rev,
+html[data-theme="dark"] .modal .lista-revisoes label {
+  border-bottom-color: var(--line);
+  color: #cbd5e1;
+}
+html[data-theme="dark"] .merge-rev:hover,
+html[data-theme="dark"] .modal .lista-revisoes label:hover {
+  background: #132a45;
+}
+html[data-theme="dark"] .merge-rev .msg {
+  color: #cbd5e1;
+}
 
 .toast {
   position: fixed;

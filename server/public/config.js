@@ -9,8 +9,17 @@
         const abortController = new AbortController();
         const { signal } = abortController;
         let listaProjetos = [];
+        let paginaProjetos = 1;
+        let porPaginaProjetos = 10;
 
         const el = id => container.querySelector('#' + id) || document.getElementById(id);
+
+        inicializarAbas(container, {
+            grupo: 'config',
+            padrao: 'preferencias',
+            storageKey: 'sky_tab_config',
+            signal
+        });
 
         function renderizarSecoes(secoes) {
             const alvo = el('secoes-preferencias');
@@ -33,10 +42,18 @@
                                 <span class="config-item-title">${escapar(item.titulo)}</span>
                                 <span class="config-item-description">${escapar(item.descricao || '')}</span>
                             </span>
-                            <span class="config-switch">
-                                <input type="checkbox" data-preferencia="${escapar(item.id)}" aria-label="${escapar(item.titulo)}" ${item.valor ? 'checked' : ''}>
-                                <span class="config-switch-track" aria-hidden="true"><span></span></span>
-                            </span>
+                            ${item.tipo === 'select' ? `
+                                <select class="config-select" data-preferencia="${escapar(item.id)}" data-preferencia-tipo="number" aria-label="${escapar(item.titulo)}">
+                                    ${(item.opcoes || []).map(opcao => `
+                                        <option value="${escapar(opcao.valor)}" ${String(opcao.valor) === String(item.valor) ? 'selected' : ''}>${escapar(opcao.rotulo)}</option>
+                                    `).join('')}
+                                </select>
+                            ` : `
+                                <span class="config-switch">
+                                    <input type="checkbox" data-preferencia="${escapar(item.id)}" aria-label="${escapar(item.titulo)}" ${item.valor ? 'checked' : ''}>
+                                    <span class="config-switch-track" aria-hidden="true"><span></span></span>
+                                </span>
+                            `}
                         </label>
                     `).join('')}
                 </section>
@@ -68,7 +85,15 @@
             const status = el('status-preferencias');
             const valores = Object.fromEntries(
                 [...container.querySelectorAll('[data-preferencia]')]
-                    .map(controle => [controle.dataset.preferencia, controle.checked])
+                    .map(controle => {
+                        if (controle.tagName === 'SELECT') {
+                            return [
+                                controle.dataset.preferencia,
+                                controle.dataset.preferenciaTipo === 'number' ? Number(controle.value) : controle.value
+                            ];
+                        }
+                        return [controle.dataset.preferencia, controle.checked];
+                    })
             );
 
             botao.disabled = true;
@@ -162,28 +187,43 @@
 
         function renderizarProjetos() {
             const tbody = el('lista-projetos');
+            const badge = el('badge-tab-projetos');
+            if (badge) badge.textContent = String(listaProjetos.length);
             if (!tbody) return;
+
+            const pag = paginarLista(listaProjetos, paginaProjetos, porPaginaProjetos);
+            paginaProjetos = pag.pagina;
 
             if (listaProjetos.length === 0) {
                 tbody.innerHTML = '<tr><td colspan="4" class="estado-vazio">Nenhum projeto cadastrado.</td></tr>';
-                return;
+            } else {
+                tbody.innerHTML = pag.itensPagina.map(proj => `
+                    <tr>
+                        <td>
+                            <code>${escapar(proj.chave)}</code>
+                            ${proj.padrao ? '<span class="badge versao" style="margin-left:6px;">padrão</span>' : ''}
+                        </td>
+                        <td>${escapar(proj.branch)}</td>
+                        <td>${escapar(proj.tag)}</td>
+                        <td style="text-align:center;">
+                            ${proj.padrao
+                                ? '<span class="meta" title="Módulo nativo">—</span>'
+                                : `<button type="button" class="btn secundario pequeno" data-remover-proj="${escapar(proj.chave)}" title="Remover módulo">&times;</button>`}
+                        </td>
+                    </tr>
+                `).join('');
             }
 
-            tbody.innerHTML = listaProjetos.map(proj => `
-                <tr>
-                    <td>
-                        <code>${escapar(proj.chave)}</code>
-                        ${proj.padrao ? '<span class="badge versao" style="margin-left:6px;">padrão</span>' : ''}
-                    </td>
-                    <td>${escapar(proj.branch)}</td>
-                    <td>${escapar(proj.tag)}</td>
-                    <td style="text-align:center;">
-                        ${proj.padrao
-                            ? '<span class="meta" title="Módulo nativo">—</span>'
-                            : `<button type="button" class="btn secundario pequeno" data-remover-proj="${escapar(proj.chave)}" title="Remover módulo">&times;</button>`}
-                    </td>
-                </tr>
-            `).join('');
+            renderizarPaginacao(el('paginacao-projetos'), {
+                total: listaProjetos.length,
+                pagina: paginaProjetos,
+                porPagina: porPaginaProjetos,
+                opcoesTamanho: [10, 20, 50, 0],
+                rotuloSingular: 'módulo',
+                rotuloPlural: 'módulos',
+                onMudarPagina: p => { paginaProjetos = p; renderizarProjetos(); },
+                onMudarTamanho: t => { porPaginaProjetos = t; paginaProjetos = 1; renderizarProjetos(); }
+            });
         }
 
         async function adicionarNovoProjeto() {

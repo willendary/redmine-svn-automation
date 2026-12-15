@@ -1,0 +1,237 @@
+/* Design System — Tabs & Pagination */
+.page-tabs-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+}
+
+.page-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--shadow-card);
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.page-tabs::-webkit-scrollbar { display: none; }
+
+.page-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.page-tab .ui-icon {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.9;
+}
+.page-tab:hover {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+.page-tab.ativo,
+.page-tab[aria-selected="true"] {
+  background: var(--blue);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 92, 169, 0.25);
+}
+.page-tab.ativo .ui-icon,
+.page-tab[aria-selected="true"] .ui-icon {
+  color: inherit;
+}
+html[data-theme="dark"] .page-tab {
+  color: #94a3b8;
+}
+html[data-theme="dark"] .page-tab:hover {
+  background: #132a45;
+  color: var(--blue);
+}
+html[data-theme="dark"] .page-tab.ativo,
+html[data-theme="dark"] .page-tab[aria-selected="true"] {
+  background: var(--blue);
+  color: #071320;
+  box-shadow: 0 2px 10px rgba(56, 189, 248, 0.25);
+}
+
+.tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--blue-soft);
+  color: var(--blue);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.page-tab.ativo .tab-badge,
+.page-tab[aria-selected="true"] .tab-badge {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+html[data-theme="dark"] .tab-badge {
+  background: #16304f;
+  color: var(--blue);
+}
+html[data-theme="dark"] .page-tab.ativo .tab-badge,
+html[data-theme="dark"] .page-tab[aria-selected="true"] .tab-badge {
+  background: rgba(7, 19, 32, 0.22);
+  color: #071320;
+}
+
+.tab-panel {
+  display: none;
+}
+.tab-panel.ativo {
+  display: block;
+}
+.tab-panel-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.tab-panel-stack > .card {
+  margin-bottom: 0;
+}
+
+/* Pagination Bar */
+.paginacao-barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 10px 18px;
+  border-top: 1px solid var(--line);
+  background: #f8fafc;
+  font-size: 12px;
+  color: var(--muted);
+}
+html[data-theme="dark"] .paginacao-barra {
+  background: #0d1e30;
+}
+.paginacao-resumo {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.paginacao-resumo strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+.paginacao-controles {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.paginacao-tamanho-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.paginacao-tamanho {
+  width: auto !important;
+  min-width: 68px;
+  min-height: 30px !important;
+  padding: 4px 8px !important;
+  font-size: 12px !important;
+  border-radius: 7px !important;
+}
+.paginacao-paginas {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.paginacao-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--white);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.paginacao-btn:hover:not(:disabled) {
+  background: var(--blue-soft);
+  border-color: var(--blue);
+  color: var(--blue);
+}
+.paginacao-btn.ativo,
+.paginacao-btn[aria-current="page"] {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #ffffff;
+}
+.paginacao-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+.paginacao-ellipsis {
+  padding: 0 4px;
+  color: var(--subtle);
+  user-select: none;
+}
+html[data-theme="dark"] .paginacao-btn {
+  background: #102235;
+  border-color: #243b55;
+  color: #cbd5e1;
+}
+html[data-theme="dark"] .paginacao-btn:hover:not(:disabled) {
+  background: #173354;
+  border-color: var(--blue);
+  color: var(--blue);
+}
+html[data-theme="dark"] .paginacao-btn.ativo,
+html[data-theme="dark"] .paginacao-btn[aria-current="page"] {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #071320;
+}
+
+@media (max-width: 720px) {
+  .page-tabs {
+    width: 100%;
+  }
+  .paginacao-barra {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px 14px;
+  }
+  .paginacao-controles {
+    justify-content: space-between;
+  }
+}

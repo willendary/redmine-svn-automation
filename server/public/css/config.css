@@ -3,7 +3,7 @@
   background: linear-gradient(120deg, #0d233d 0%, #005ca9 65%, #0d9488 100%);
   border: 0;
   border-radius: var(--radius);
-  padding: 26px 30px;
+  padding: 18px 24px;
   box-shadow: var(--shadow-card);
 }
 .config-hero .config-kicker { color: #7dd3fc; }
@@ -23,13 +23,7 @@
 .config-hero-icon svg { width: 30px; height: 30px; }
 
 .config-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(320px, 1fr);
-  gap: 24px;
-  align-items: start;
-}
-#card-projetos-svn {
-  grid-column: 1 / -1;
+  display: block;
 }
 .config-card { padding: 0; overflow: hidden; }
 .config-card-header {

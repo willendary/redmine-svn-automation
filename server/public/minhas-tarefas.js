@@ -14,6 +14,14 @@
         let totalHoje = 0;
         let exibirFimDeSemana = true;
         let filtro = '';
+        let filtroSprint = 'todas';
+        let paginaTarefas = 1;
+        let porPaginaTarefas = 10;
+        let paginaHistorico = 1;
+        let porPaginaHistorico = 7;
+        let sprintsDados = [];
+        let paginaSprints = 1;
+        let porPaginaSprints = 6;
         let diaExpandido = null;
         let lancamentosDia = [];
         let atividadesLancamento = [];
@@ -24,6 +32,24 @@
         let sprintsAbortController = null;
 
         const el = id => container.querySelector('#' + id) || document.getElementById(id);
+
+        inicializarAbas(container, {
+            grupo: 'minhas-tarefas',
+            padrao: 'tarefas',
+            storageKey: 'sky_tab_minhas_tarefas',
+            signal
+        });
+
+        function preencherFiltroSprints() {
+            const select = el('filtro-sprint');
+            if (!select) return;
+            const sprints = [...new Set(tarefas.map(t => t.sprint || 'Sem sprint'))];
+            const anterior = filtroSprint;
+            select.innerHTML = '<option value="todas">Todas as sprints</option>'
+                + sprints.map(s => `<option value="${escapar(s)}">${escapar(s)}</option>`).join('');
+            filtroSprint = (anterior !== 'todas' && sprints.includes(anterior)) ? anterior : 'todas';
+            select.value = filtroSprint;
+        }
 
         function htmlBadges(tarefa) {
             const status = `<span class="badge${tarefa.fechada ? ' fechada' : ''}">${escapar(tarefa.status || 'sem status')}</span>`;
@@ -132,13 +158,29 @@
         function renderizar() {
             if (signal.aborted) return;
             const termo = filtro.toLowerCase();
-            const visiveis = tarefas.filter(tarefa =>
-                !termo || `${tarefa.id} ${tarefa.assunto} ${tarefa.sprint} ${tarefa.projeto}`.toLowerCase().includes(termo)
-            );
+            const visiveis = tarefas.filter(tarefa => {
+                const sprintNome = tarefa.sprint || 'Sem sprint';
+                if (filtroSprint !== 'todas' && sprintNome !== filtroSprint) return false;
+                return !termo || `${tarefa.id} ${tarefa.assunto} ${tarefa.sprint} ${tarefa.projeto}`.toLowerCase().includes(termo);
+            });
 
-            el('corpo').innerHTML = visiveis.length > 0
-                ? htmlGrupos(visiveis)
+            const pagTarefas = paginarLista(visiveis, paginaTarefas, porPaginaTarefas);
+            paginaTarefas = pagTarefas.pagina;
+
+            el('corpo').innerHTML = pagTarefas.itensPagina.length > 0
+                ? htmlGrupos(pagTarefas.itensPagina)
                 : '<tr><td colspan="4" class="estado-vazio"><strong>Nenhuma tarefa por aqui</strong><p>Altere sua busca ou atualize a lista de tarefas.</p></td></tr>';
+
+            renderizarPaginacao(el('paginacao-tarefas'), {
+                total: visiveis.length,
+                pagina: paginaTarefas,
+                porPagina: porPaginaTarefas,
+                opcoesTamanho: [10, 20, 50, 0],
+                rotuloSingular: 'tarefa',
+                rotuloPlural: 'tarefas',
+                onMudarPagina: p => { paginaTarefas = p; renderizar(); },
+                onMudarTamanho: t => { porPaginaTarefas = t; paginaTarefas = 1; renderizar(); }
+            });
 
             const restante = Math.max(0, 7 - totalHoje);
             const metricas = [
@@ -151,6 +193,8 @@
                 '<div class="chip' + (index === 0 ? ' destaque' : '') + '"><span>' + titulo + '</span><span class="metric-icon">' + window.SkyUI.icon(simbolo) + '</span><strong>' + escapar(valor) + '</strong><span class="metric-note">' + nota + '</span></div>'
             ).join('');
             el('total-tarefas').textContent = visiveis.length;
+            const badgeTarefas = el('badge-tab-tarefas');
+            if (badgeTarefas) badgeTarefas.textContent = visiveis.length;
             el('meta-horas').textContent = formatarHoras(totalHoje);
             el('meta-progresso').value = Math.min(7, totalHoje);
             el('meta-restante').textContent = restante > 0 ? 'Faltam ' + formatarHoras(restante) + ' para sua meta.' : 'Meta alcançada. Bom trabalho!';
@@ -165,9 +209,25 @@
             }
 
             const diasVisiveis = exibirFimDeSemana ? dias : dias.filter(dia => !ehFimDeSemana(dia.dia));
-            el('dias').innerHTML = diasVisiveis.length > 0
-                ? diasVisiveis.map(htmlLinhaDia).join('')
+            const badgeHistorico = el('badge-tab-historico');
+            if (badgeHistorico) badgeHistorico.textContent = diasVisiveis.length;
+            const pagHistorico = paginarLista(diasVisiveis, paginaHistorico, porPaginaHistorico);
+            paginaHistorico = pagHistorico.pagina;
+
+            el('dias').innerHTML = pagHistorico.itensPagina.length > 0
+                ? pagHistorico.itensPagina.map(htmlLinhaDia).join('')
                 : '<tr><td colspan="2" class="meta">Sem horas lançadas no período.</td></tr>';
+
+            renderizarPaginacao(el('paginacao-historico'), {
+                total: diasVisiveis.length,
+                pagina: paginaHistorico,
+                porPagina: porPaginaHistorico,
+                opcoesTamanho: [7, 10, 20, 0],
+                rotuloSingular: 'dia',
+                rotuloPlural: 'dias',
+                onMudarPagina: p => { paginaHistorico = p; renderizar(); },
+                onMudarTamanho: t => { porPaginaHistorico = t; paginaHistorico = 1; renderizar(); }
+            });
 
             renderizarTimesheet();
         }
@@ -477,9 +537,14 @@
                     overlay.remove();
                     diaExpandido = null;
                     await Promise.all([carregar(), carregarHeatmap(), carregarHistoricoSprints()]);
-                    const dataVisivel = dias.some(item => item.dia === dataEscolhida)
-                        && (exibirFimDeSemana || !ehFimDeSemana(dataEscolhida));
-                    if (dataVisivel) await carregarLancamentosDia(dataEscolhida);
+                    const diasVisiveisApos = exibirFimDeSemana ? dias : dias.filter(item => !ehFimDeSemana(item.dia));
+                    const indiceDia = diasVisiveisApos.findIndex(item => item.dia === dataEscolhida);
+                    if (indiceDia >= 0) {
+                        if (porPaginaHistorico > 0) {
+                            paginaHistorico = Math.floor(indiceDia / porPaginaHistorico) + 1;
+                        }
+                        await carregarLancamentosDia(dataEscolhida);
+                    }
                     mostrarToast(editando ? 'Lançamento alterado.' : 'Horas lançadas.');
                 } catch (falha) {
                     erro.textContent = falha.message;
@@ -631,11 +696,15 @@
                 footer?.classList.add('oculto');
                 const resposta = await pedirJson(`/minhas-tarefas/sprints?limite=${limite}`, { signal: spSignal });
                 if (signal.aborted || spSignal.aborted) return;
-                renderizarHistoricoSprints(resposta?.sprints || []);
+                sprintsDados = resposta?.sprints || [];
+                paginaSprints = 1;
+                renderizarHistoricoSprints(sprintsDados);
             } catch (erro) {
                 if (erro.name === 'AbortError' || signal.aborted || spSignal.aborted) return;
                 wrapper.innerHTML = `<div class="estado-vazio"><strong>Não foi possível carregar o histórico de sprints</strong><p>${escapar(erro.message)}</p></div>`;
                 footer?.classList.add('oculto');
+                const pagEl = el('paginacao-sprints');
+                if (pagEl) pagEl.innerHTML = '';
             }
         }
 
@@ -643,16 +712,24 @@
             const wrapper = el('sprints-wrapper');
             const footer = el('sprints-footer');
             const summary = el('sprints-summary');
+            const pagEl = el('paginacao-sprints');
+            const badgeSprints = el('badge-tab-sprints');
             if (!wrapper) return;
 
             if (!Array.isArray(sprints) || sprints.length === 0) {
+                if (badgeSprints) badgeSprints.textContent = '0';
                 wrapper.innerHTML = '<div class="estado-vazio"><strong>Nenhuma sprint encontrada</strong><p>Não foram encontradas sprints anteriores com datas válidas no Redmine.</p></div>';
                 footer?.classList.add('oculto');
+                if (pagEl) pagEl.innerHTML = '';
                 return;
             }
 
-            let somaHoras = 0;
-            const linhas = sprints.map(sprint => {
+            if (badgeSprints) badgeSprints.textContent = sprints.length;
+            const somaHoras = sprints.reduce((acc, s) => acc + (Number(s.totalHoras) || 0), 0);
+            const pagSprints = paginarLista(sprints, paginaSprints, porPaginaSprints);
+            paginaSprints = pagSprints.pagina;
+
+            const linhas = pagSprints.itensPagina.map(sprint => {
                 const totalHoras = Number(sprint.totalHoras) || 0;
                 const metaHoras = Number(sprint.metaHoras) || 0;
                 const diasUteis = Number(sprint.diasUteis) || 0;
@@ -671,8 +748,6 @@
                 const classeBarra = atingiuMeta
                     ? 'meta-ok'
                     : (!sprint.atual && percentual < 85 ? 'abaixo' : '');
-
-                somaHoras += totalHoras;
 
                 const periodoTexto = `${formatarDataCurtaIso(sprint.inicio)} a ${formatarDataCurtaIso(sprint.fim)}`;
                 const badgeAtual = sprint.atual ? '<span class="badge sprint-badge-atual">Atual</span>' : '';
@@ -727,6 +802,17 @@
                 summary.innerHTML = `Média: <strong>${formatarHoras(media)}/sprint</strong> · Total: <strong>${formatarHoras(somaHoras)}</strong> em <strong>${sprints.length}</strong> sprint(s)`;
             }
             footer?.classList.remove('oculto');
+
+            renderizarPaginacao(pagEl, {
+                total: sprints.length,
+                pagina: paginaSprints,
+                porPagina: porPaginaSprints,
+                opcoesTamanho: [6, 12, 24, 0],
+                rotuloSingular: 'sprint',
+                rotuloPlural: 'sprints',
+                onMudarPagina: p => { paginaSprints = p; renderizarHistoricoSprints(sprintsDados); },
+                onMudarTamanho: t => { porPaginaSprints = t; paginaSprints = 1; renderizarHistoricoSprints(sprintsDados); }
+            });
         }
 
         async function carregar() {
@@ -748,6 +834,7 @@
                 ?.flatMap(secao => secao.configuracoes || [])
                 .find(item => item.id === 'exibirFimDeSemana');
             exibirFimDeSemana = configuracaoExibicao ? Boolean(configuracaoExibicao.valor) : true;
+            preencherFiltroSprints();
             el('aviso').innerHTML = '';
             renderizar();
         }
@@ -762,6 +849,13 @@
         // Event bindings
         el('filtro')?.addEventListener('input', evento => {
             filtro = evento.target.value;
+            paginaTarefas = 1;
+            renderizar();
+        }, { signal });
+
+        el('filtro-sprint')?.addEventListener('change', evento => {
+            filtroSprint = evento.target.value;
+            paginaTarefas = 1;
             renderizar();
         }, { signal });
 

@@ -170,8 +170,8 @@
         @apply bg-slate-100 px-4 py-2.5 text-xs font-extrabold tracking-[0.08em] uppercase text-ink;
     }
 
-    .linha-dia:hover td { @apply bg-slate-50; }
-    .linha-dia.aberto td { @apply border-b-transparent bg-slate-50; }
+    .linha-dia:hover td { background: var(--blue-soft); }
+    .linha-dia.aberto td { @apply border-b-transparent; background: var(--blue-soft); }
     .botao-dia { @apply inline-flex cursor-pointer items-center gap-2 border-0 bg-transparent p-0 font-semibold text-primary; }
     .botao-dia span { @apply w-3.5 text-base; }
     .botao-dia:hover { @apply underline; }

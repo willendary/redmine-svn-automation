@@ -32,156 +32,194 @@
   </div>
 </section>
 
-<section class="card timesheet-panel" id="painel-semanal" aria-label="Timesheet Semanal e Sprint">
-  <div class="table-toolbar">
-    <div>
-      <span class="eyebrow">DISTRIBUIÇÃO DE TEMPO</span>
-      <h2>Timesheet Semanal &amp; Sprint</h2>
-      <p class="section-description">Acompanhe suas horas na semana (meta de 35h) e o progresso na sprint ativa.</p>
-    </div>
-    <div class="sprint-badge-container" id="sprint-badge-container">
-      <span class="chip destaque" id="sprint-chip">Carregando sprint...</span>
-    </div>
+<div class="page-tabs-bar">
+  <div class="page-tabs" role="tablist" aria-label="Seções de Minhas tarefas" data-tabs="minhas-tarefas">
+    <button type="button" class="page-tab ativo" role="tab" id="tab-tarefas" data-tab="tarefas" aria-selected="true" aria-controls="painel-tab-tarefas" data-icon="tasks">
+      <span>Tarefas</span>
+      <span class="tab-badge" id="badge-tab-tarefas">—</span>
+    </button>
+    <button type="button" class="page-tab" role="tab" id="tab-historico" data-tab="historico" aria-selected="false" aria-controls="painel-tab-historico" data-icon="clock">
+      <span>Histórico de horas</span>
+      <span class="tab-badge" id="badge-tab-historico">—</span>
+    </button>
+    <button type="button" class="page-tab" role="tab" id="tab-semana" data-tab="semana" aria-selected="false" aria-controls="painel-tab-semana" data-icon="grid">
+      <span>Semana &amp; Calendário</span>
+    </button>
+    <button type="button" class="page-tab" role="tab" id="tab-sprints" data-tab="sprints" aria-selected="false" aria-controls="painel-tab-sprints" data-icon="branch">
+      <span>Sprints</span>
+      <span class="tab-badge" id="badge-tab-sprints">—</span>
+    </button>
   </div>
-  <div class="timesheet-grid" id="timesheet-grid">
-    <div class="skeleton-row"></div>
-    <div class="skeleton-row"></div>
-    <div class="skeleton-row"></div>
-    <div class="skeleton-row"></div>
-    <div class="skeleton-row"></div>
-  </div>
-  <div class="timesheet-footer">
-    <div class="timesheet-summary">
-      <span>Total da semana: <strong id="total-semana">—</strong></span>
-      <span class="meta" id="restante-semana">—</span>
-    </div>
-    <div class="timesheet-progress-bar">
-      <progress id="progresso-semana" value="0" max="35" aria-label="Progresso da meta semanal de 35h"></progress>
-      <span id="percentual-semana" class="progresso-percentual">0%</span>
-    </div>
-  </div>
-</section>
+</div>
 
-<section class="card sprints-panel" id="painel-sprints" aria-label="Horas por sprint">
-  <div class="table-toolbar">
-    <div>
-      <span class="eyebrow">HISTÓRICO DE SPRINTS</span>
-      <h2>Horas por sprint</h2>
-      <p class="section-description">Compare o total de horas lançadas na sprint atual e nas sprints anteriores.</p>
-    </div>
-    <div class="sprints-controls">
-      <label class="campo" style="min-width:170px">
-        <span>Exibir</span>
-        <select id="sprints-limite" aria-label="Quantidade de sprints exibidas">
-          <option value="6" selected>Últimas 6 sprints</option>
-          <option value="12">Últimas 12 sprints</option>
-          <option value="24">Últimas 24 sprints</option>
-        </select>
-      </label>
-    </div>
-  </div>
-  <div class="tabela-wrapper sprints-table" id="sprints-wrapper">
-    <div class="skeleton-row" style="height:120px;margin:20px 24px"></div>
-  </div>
-  <div class="sprints-footer oculto" id="sprints-footer">
-    <span class="sprints-summary" id="sprints-summary"></span>
-    <span class="meta">Meta baseada em 7h por dia útil</span>
-  </div>
-</section>
-
-<section class="card heatmap-panel" id="painel-heatmap" aria-label="Heatmap de horas">
-  <div class="table-toolbar">
-    <div>
-      <span class="eyebrow">VISÃO HISTÓRICA</span>
-      <h2>Calendário de horas</h2>
-      <p class="section-description">Acompanhe sua consistência diária. Clique em qualquer dia para lançar horas.</p>
-    </div>
-    <div class="heatmap-controls">
-      <label class="campo" style="min-width:160px">
-        <span>Período</span>
-        <select id="heatmap-periodo" aria-label="Período do calendário de horas">
-          <option value="30">Últimos 30 dias</option>
-          <option value="90" selected>Últimos 90 dias</option>
-          <option value="180">Últimos 6 meses</option>
-          <option value="365">Último ano</option>
-        </select>
-      </label>
-    </div>
-  </div>
-  <div class="heatmap-wrapper" id="heatmap-wrapper">
-    <div class="skeleton-row" style="height:120px"></div>
-  </div>
-  <div class="heatmap-legend oculto" id="heatmap-legend">
-    <span class="heatmap-summary" id="heatmap-summary"></span>
-    <div class="heatmap-legend-scale" aria-hidden="true">
-      <span>Menos</span>
-      <div class="heatmap-legend-swatches">
-        <span class="heatmap-cell nivel-0"></span>
-        <span class="heatmap-cell nivel-1"></span>
-        <span class="heatmap-cell nivel-2"></span>
-        <span class="heatmap-cell nivel-3"></span>
-        <span class="heatmap-cell nivel-4"></span>
+<div class="tab-panel ativo" id="painel-tab-tarefas" role="tabpanel" aria-labelledby="tab-tarefas" data-tab-panel="tarefas" data-tab-group="minhas-tarefas">
+  <section class="card tasks-panel" aria-label="Lista de tarefas">
+    <div class="table-toolbar">
+      <div>
+        <h2>Suas tarefas <span class="section-count" id="total-tarefas">—</span></h2>
+        <p class="section-description">Todas as suas entregas, organizadas por sprint.</p>
       </div>
-      <span>Mais (7h+)</span>
+      <div class="table-toolbar-controls">
+        <select id="filtro-sprint" class="sprint-filter-select" aria-label="Filtrar por sprint">
+          <option value="todas">Todas as sprints</option>
+        </select>
+        <div class="search-field">
+          <span data-icon-only="search"></span>
+          <input type="search" id="filtro" aria-label="Filtrar por título, ID ou sprint" placeholder="Buscar tarefa, ID ou sprint...">
+          <kbd class="search-shortcut">/</kbd>
+        </div>
+      </div>
     </div>
-  </div>
-</section>
+    <div class="tabela-wrapper task-table">
+      <table>
+        <colgroup>
+          <col class="col-task">
+          <col class="col-sprint">
+          <col class="col-hours">
+          <col class="col-actions">
+        </colgroup>
+        <thead>
+          <tr>
+            <th>Tarefa</th>
+            <th>Sprint</th>
+            <th class="num">Horas hoje</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="corpo">
+          <tr><td colspan="4" class="carregando"><div class="skeleton-row"></div></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div id="paginacao-tarefas"></div>
+  </section>
+</div>
 
-<section class="card tasks-panel" aria-label="Lista de tarefas">
-  <div class="table-toolbar">
-    <div>
-      <h2>Suas tarefas <span class="section-count" id="total-tarefas">—</span></h2>
-      <p class="section-description">Todas as suas entregas, organizadas por sprint.</p>
+<div class="tab-panel" id="painel-tab-historico" role="tabpanel" aria-labelledby="tab-historico" data-tab-panel="historico" data-tab-group="minhas-tarefas">
+  <section class="card history-panel" aria-labelledby="titulo-historico">
+    <div class="table-toolbar">
+      <div>
+        <span class="eyebrow">REGISTRO DE TEMPO</span>
+        <h2 id="titulo-historico">Histórico de horas</h2>
+        <p class="section-description">Expanda um dia para consultar, adicionar ou editar seus lançamentos.</p>
+      </div>
+      <span class="history-meta" data-icon="clock">Últimos dias · Meta de 7h/dia</span>
     </div>
-    <div class="search-field">
-      <span data-icon-only="search"></span>
-      <input type="search" id="filtro" aria-label="Filtrar por título, ID ou sprint" placeholder="Buscar tarefa, ID ou sprint...">
-      <kbd class="search-shortcut">/</kbd>
+    <div class="tabela-wrapper history-table">
+      <table>
+        <thead>
+          <tr>
+            <th>Dia / lançamentos</th>
+            <th class="num">Total de horas</th>
+          </tr>
+        </thead>
+        <tbody id="dias">
+          <tr><td colspan="2" class="carregando"><div class="skeleton-row"></div></td></tr>
+        </tbody>
+      </table>
     </div>
-  </div>
-  <div class="tabela-wrapper task-table">
-    <table>
-      <colgroup>
-        <col class="col-task">
-        <col class="col-sprint">
-        <col class="col-hours">
-        <col class="col-actions">
-      </colgroup>
-      <thead>
-        <tr>
-          <th>Tarefa</th>
-          <th>Sprint</th>
-          <th class="num">Horas hoje</th>
-          <th>Ações</th>
-        </tr>
-      </thead>
-      <tbody id="corpo">
-        <tr><td colspan="4" class="carregando"><div class="skeleton-row"></div></td></tr>
-      </tbody>
-    </table>
-  </div>
-</section>
+    <div id="paginacao-historico"></div>
+  </section>
+</div>
 
-<section class="card history-panel" aria-labelledby="titulo-historico">
-  <div class="table-toolbar">
-    <div>
-      <span class="eyebrow">REGISTRO DE TEMPO</span>
-      <h2 id="titulo-historico">Histórico de horas</h2>
-      <p class="section-description">Expanda um dia para consultar, adicionar ou editar seus lançamentos.</p>
+<div class="tab-panel" id="painel-tab-semana" role="tabpanel" aria-labelledby="tab-semana" data-tab-panel="semana" data-tab-group="minhas-tarefas">
+  <div class="tab-panel-stack">
+    <section class="card timesheet-panel" id="painel-semanal" aria-label="Timesheet Semanal e Sprint">
+      <div class="table-toolbar">
+        <div>
+          <span class="eyebrow">DISTRIBUIÇÃO DE TEMPO</span>
+          <h2>Timesheet Semanal &amp; Sprint</h2>
+          <p class="section-description">Acompanhe suas horas na semana (meta de 35h) e o progresso na sprint ativa.</p>
+        </div>
+        <div class="sprint-badge-container" id="sprint-badge-container">
+          <span class="chip destaque" id="sprint-chip">Carregando sprint...</span>
+        </div>
+      </div>
+      <div class="timesheet-grid" id="timesheet-grid">
+        <div class="skeleton-row"></div>
+        <div class="skeleton-row"></div>
+        <div class="skeleton-row"></div>
+        <div class="skeleton-row"></div>
+        <div class="skeleton-row"></div>
+      </div>
+      <div class="timesheet-footer">
+        <div class="timesheet-summary">
+          <span>Total da semana: <strong id="total-semana">—</strong></span>
+          <span class="meta" id="restante-semana">—</span>
+        </div>
+        <div class="timesheet-progress-bar">
+          <progress id="progresso-semana" value="0" max="35" aria-label="Progresso da meta semanal de 35h"></progress>
+          <span id="percentual-semana" class="progresso-percentual">0%</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card heatmap-panel" id="painel-heatmap" aria-label="Heatmap de horas">
+      <div class="table-toolbar">
+        <div>
+          <span class="eyebrow">VISÃO HISTÓRICA</span>
+          <h2>Calendário de horas</h2>
+          <p class="section-description">Acompanhe sua consistência diária. Clique em qualquer dia para lançar horas.</p>
+        </div>
+        <div class="heatmap-controls">
+          <label class="campo" style="min-width:160px">
+            <span>Período</span>
+            <select id="heatmap-periodo" aria-label="Período do calendário de horas">
+              <option value="30">Últimos 30 dias</option>
+              <option value="90" selected>Últimos 90 dias</option>
+              <option value="180">Últimos 6 meses</option>
+              <option value="365">Último ano</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="heatmap-wrapper" id="heatmap-wrapper">
+        <div class="skeleton-row" style="height:120px"></div>
+      </div>
+      <div class="heatmap-legend oculto" id="heatmap-legend">
+        <span class="heatmap-summary" id="heatmap-summary"></span>
+        <div class="heatmap-legend-scale" aria-hidden="true">
+          <span>Menos</span>
+          <div class="heatmap-legend-swatches">
+            <span class="heatmap-cell nivel-0"></span>
+            <span class="heatmap-cell nivel-1"></span>
+            <span class="heatmap-cell nivel-2"></span>
+            <span class="heatmap-cell nivel-3"></span>
+            <span class="heatmap-cell nivel-4"></span>
+          </div>
+          <span>Mais (7h+)</span>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="tab-panel" id="painel-tab-sprints" role="tabpanel" aria-labelledby="tab-sprints" data-tab-panel="sprints" data-tab-group="minhas-tarefas">
+  <section class="card sprints-panel" id="painel-sprints" aria-label="Horas por sprint">
+    <div class="table-toolbar">
+      <div>
+        <span class="eyebrow">HISTÓRICO DE SPRINTS</span>
+        <h2>Horas por sprint</h2>
+        <p class="section-description">Compare o total de horas lançadas na sprint atual e nas sprints anteriores.</p>
+      </div>
+      <div class="sprints-controls">
+        <label class="campo" style="min-width:170px">
+          <span>Exibir</span>
+          <select id="sprints-limite" aria-label="Quantidade de sprints exibidas">
+            <option value="6" selected>Últimas 6 sprints</option>
+            <option value="12">Últimas 12 sprints</option>
+            <option value="24">Últimas 24 sprints</option>
+          </select>
+        </label>
+      </div>
     </div>
-    <span class="history-meta" data-icon="clock">Últimos dias · Meta de 7h/dia</span>
-  </div>
-  <div class="tabela-wrapper history-table">
-    <table>
-      <thead>
-        <tr>
-          <th>Dia / lançamentos</th>
-          <th class="num">Total de horas</th>
-        </tr>
-      </thead>
-      <tbody id="dias">
-        <tr><td colspan="2" class="carregando"><div class="skeleton-row"></div></td></tr>
-      </tbody>
-    </table>
-  </div>
-</section>
+    <div class="tabela-wrapper sprints-table" id="sprints-wrapper">
+      <div class="skeleton-row" style="height:120px;margin:20px 24px"></div>
+    </div>
+    <div class="sprints-footer oculto" id="sprints-footer">
+      <span class="sprints-summary" id="sprints-summary"></span>
+      <span class="meta">Meta baseada em 7h por dia útil</span>
+    </div>
+    <div id="paginacao-sprints"></div>
+  </section>
+</div>

@@ -40,42 +40,48 @@
             <input id="filtro-busca" type="search" aria-label="Buscar tarefas, assunto ou revisão" placeholder="Buscar tarefa, assunto ou revisão...">
             <kbd class="search-shortcut">/</kbd>
         </div>
+        <button id="btn-toggle-filtros" class="filter-toggle" type="button" aria-expanded="false" aria-controls="filtros-avancados" data-icon="settings">
+            <span>Filtros</span>
+            <span id="badge-filtros-ativos" class="filter-badge oculto">0</span>
+        </button>
         <button id="limpar-filtros" class="filter-reset" type="button">Limpar filtros</button>
     </div>
-    <div class="filtros">
-        <label>Responsável
-            <select id="filtro-responsavel"><option value="todos">Todos</option></select>
-        </label>
-        <label>Sistema
-            <select id="filtro-sistema">
-                <option value="todos">Todos</option>
-                <option value="financeiro">Financeiro</option>
-                <option value="skyboletos">Sky Boletos</option>
-                <option value="paineleletronico">Painel Eletrônico</option>
-            </select>
-        </label>
-        <label>Ano
-            <select id="filtro-ano"></select>
-        </label>
-        <label>Situação
-            <select id="filtro-situacao"><option value="todos">Todas</option></select>
-        </label>
-        <label>Versão
-            <select id="filtro-versao">
-                <option value="todas">Todas</option>
-                <option value="teste">Com versão de teste</option>
-                <option value="estavel">Com versão estável</option>
-                <option value="sem-teste">Sem versão de teste</option>
-            </select>
-        </label>
-    </div>
-    <div class="filter-bottom">
-        <label class="check" title="Só tarefas fechadas ou com versão de teste — as que já podem ir para o trunk">
-            <input type="checkbox" id="filtro-prontas"> Apenas prontas para merge
-        </label>
-        <label class="check">
-            <input type="checkbox" id="filtro-mescladas"> Mostrar mescladas
-        </label>
+    <div id="filtros-avancados" class="filtros-avancados colapsado">
+        <div class="filtros">
+            <label>Responsável
+                <select id="filtro-responsavel"><option value="todos">Todos</option></select>
+            </label>
+            <label>Sistema
+                <select id="filtro-sistema">
+                    <option value="todos">Todos</option>
+                    <option value="financeiro">Financeiro</option>
+                    <option value="skyboletos">Sky Boletos</option>
+                    <option value="paineleletronico">Painel Eletrônico</option>
+                </select>
+            </label>
+            <label>Ano
+                <select id="filtro-ano"></select>
+            </label>
+            <label>Situação
+                <select id="filtro-situacao"><option value="todos">Todas</option></select>
+            </label>
+            <label>Versão
+                <select id="filtro-versao">
+                    <option value="todas">Todas</option>
+                    <option value="teste">Com versão de teste</option>
+                    <option value="estavel">Com versão estável</option>
+                    <option value="sem-teste">Sem versão de teste</option>
+                </select>
+            </label>
+        </div>
+        <div class="filter-bottom">
+            <label class="check" title="Só tarefas fechadas ou com versão de teste — as que já podem ir para o trunk">
+                <input type="checkbox" id="filtro-prontas"> Apenas prontas para merge
+            </label>
+            <label class="check">
+                <input type="checkbox" id="filtro-mescladas"> Mostrar mescladas
+            </label>
+        </div>
     </div>
 </section>
 
@@ -91,19 +97,37 @@
     <div class="skeleton-row"></div>
 </div>
 
+<div class="page-tabs-bar">
+    <div class="page-tabs" role="tablist" aria-label="Visões da fila de entregas" data-tabs="pendentes">
+        <button type="button" class="page-tab ativo" role="tab" id="tab-pend-pendentes" data-tab="pendentes" aria-selected="true" data-icon="branch">
+            <span>Pendentes</span>
+            <span class="tab-badge" id="badge-tab-pendentes">—</span>
+        </button>
+        <button type="button" class="page-tab" role="tab" id="tab-pend-prontas" data-tab="prontas" aria-selected="false" data-icon="check">
+            <span>Prontas p/ merge</span>
+            <span class="tab-badge" id="badge-tab-prontas">—</span>
+        </button>
+        <button type="button" class="page-tab" role="tab" id="tab-pend-todas" data-tab="todas" aria-selected="false" data-icon="grid">
+            <span>Todas (c/ mescladas)</span>
+            <span class="tab-badge" id="badge-tab-todas">—</span>
+        </button>
+    </div>
+    <span id="ultima-atualizacao" class="section-meta" aria-live="polite">Aguardando atualização</span>
+</div>
+
 <div class="section-heading">
     <div>
         <h2>Fila de entregas <span id="total-resultados" class="section-count">—</span></h2>
         <p>Revise, confira e mescle suas alterações.</p>
     </div>
-    <span id="ultima-atualizacao" class="section-meta" aria-live="polite">Aguardando atualização</span>
+    <span id="tabela-contagem" class="section-meta">Consultando pendências...</span>
 </div>
 
 <div id="tabela-wrapper" class="tabela-wrapper">
     <table id="tabela">
         <thead>
             <tr>
-                <th class="selecao"><input type="checkbox" id="marcar-todos" aria-label="Selecionar todas as tarefas"></th>
+                <th class="selecao"><input type="checkbox" id="marcar-todos" aria-label="Selecionar tarefas da página"></th>
                 <th class="sortable" data-sort="taskId" aria-sort="none">Tarefa</th>
                 <th class="sortable" data-sort="assunto" aria-sort="none">Assunto</th>
                 <th class="sortable" data-sort="sistema" aria-sort="none">Sistema / Versão</th>
@@ -131,10 +155,7 @@
         <button class="btn secundario pequeno" id="btn-lote-csv" type="button">Exportar CSV</button>
         <button class="btn secundario pequeno" id="btn-lote-limpar" type="button">Limpar seleção</button>
     </div>
-    <div class="table-footer">
-        <span id="tabela-contagem">Consultando pendências...</span>
-        <span>Clique nas revisões para ver os detalhes da branch ou nos cabeçalhos para ordenar.</span>
-    </div>
+    <div id="paginacao-pendentes"></div>
 </div>
 
 <div id="modal-merge" class="overlay oculto">

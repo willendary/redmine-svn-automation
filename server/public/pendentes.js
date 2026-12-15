@@ -41,6 +41,8 @@
             branchMerge: null,
             sortCol: null,
             sortDir: 'asc',
+            pagina: 1,
+            porPagina: 10,
             selecionados: new Set()
         };
 
@@ -219,17 +221,58 @@
             el('filtro-prontas').checked = false;
             el('filtro-mescladas').checked = false;
             el('filtro-busca').value = '';
+            estado.pagina = 1;
 
             salvarFiltros();
+            sincronizarAbasPendentes();
+            atualizarBadgeFiltros();
             renderizar();
             el('filtro-busca').focus();
         }
 
-        function branchesFiltradas() {
-            const busca = estado.busca.toLowerCase();
+        function contarFiltrosAvancadosAtivos() {
+            let total = 0;
+            if (estado.responsavel !== 'todos') total++;
+            if (estado.sistema !== 'todos') total++;
+            if (estado.situacao !== 'todos') total++;
+            if (estado.versao !== 'todas') total++;
+            return total;
+        }
 
-            const filtradas = (estado.dados?.branches || []).filter(branch => {
-                if (!estado.mostrarMescladas && (branch.status === 'mesclado' || branch.status === 'sem-commit')) return false;
+        function atualizarBadgeFiltros(expandirSeAtivo = false) {
+            const ativos = contarFiltrosAvancadosAtivos();
+            const badge = el('badge-filtros-ativos');
+            if (badge) {
+                badge.textContent = String(ativos);
+                badge.classList.toggle('oculto', ativos === 0);
+            }
+            if (expandirSeAtivo && ativos > 0) {
+                const painel = el('filtros-avancados');
+                const btn = el('btn-toggle-filtros');
+                painel?.classList.remove('colapsado');
+                btn?.setAttribute('aria-expanded', 'true');
+            }
+        }
+
+        function resolverAbaAtual() {
+            if (estado.mostrarMescladas) return 'todas';
+            if (estado.somenteProntas) return 'prontas';
+            return 'pendentes';
+        }
+
+        function sincronizarAbasPendentes() {
+            const aba = resolverAbaAtual();
+            container.querySelectorAll('[data-tabs="pendentes"] [role="tab"]').forEach(btn => {
+                const ativa = btn.dataset.tab === aba;
+                btn.classList.toggle('ativo', ativa);
+                btn.setAttribute('aria-selected', String(ativa));
+                btn.tabIndex = ativa ? 0 : -1;
+            });
+        }
+
+        function filtrarBaseSemAbas() {
+            const busca = estado.busca.toLowerCase();
+            return (estado.dados?.branches || []).filter(branch => {
                 if (estado.responsavel !== 'todos' && branch.tarefa?.responsavel !== estado.responsavel) return false;
                 if (estado.sistema !== 'todos' && branch.sistema !== estado.sistema) return false;
                 if (estado.situacao !== 'todos' && branch.tarefa?.status !== estado.situacao) return false;
@@ -237,8 +280,6 @@
                 if (estado.versao === 'teste' && !branch.tarefa?.versaoTeste) return false;
                 if (estado.versao === 'estavel' && !branch.tarefa?.versaoEstavel) return false;
                 if (estado.versao === 'sem-teste' && branch.tarefa?.versaoTeste) return false;
-
-                if (estado.somenteProntas && !(branch.tarefa?.fechada || branch.tarefa?.versaoTeste)) return false;
 
                 if (busca) {
                     const texto = [
@@ -254,7 +295,27 @@
                     ].join(' ').toLowerCase();
                     if (!texto.includes(busca)) return false;
                 }
+                return true;
+            });
+        }
 
+        function atualizarContadoresAbas() {
+            const base = filtrarBaseSemAbas();
+            const soPendentes = base.filter(b => b.status !== 'mesclado' && b.status !== 'sem-commit');
+            const prontas = soPendentes.filter(b => b.tarefa?.fechada || b.tarefa?.versaoTeste);
+            const bPend = el('badge-tab-pendentes');
+            const bProntas = el('badge-tab-prontas');
+            const bTodas = el('badge-tab-todas');
+            if (bPend) bPend.textContent = String(soPendentes.length);
+            if (bProntas) bProntas.textContent = String(prontas.length);
+            if (bTodas) bTodas.textContent = String(base.length);
+        }
+
+        function branchesFiltradas() {
+            const base = filtrarBaseSemAbas();
+            const filtradas = base.filter(branch => {
+                if (!estado.mostrarMescladas && (branch.status === 'mesclado' || branch.status === 'sem-commit')) return false;
+                if (estado.somenteProntas && !(branch.tarefa?.fechada || branch.tarefa?.versaoTeste)) return false;
                 return true;
             });
 
@@ -264,17 +325,19 @@
             return filtradas;
         }
 
-        function atualizarBarraLote(visiveis) {
+        function atualizarBarraLote(visiveis, paginaItens) {
             const listaVisivel = visiveis || branchesFiltradas();
-            const chavesVisiveis = new Set(listaVisivel.map(b => b.chave));
+            const itensNaPagina = paginaItens || paginarLista(listaVisivel, estado.pagina, estado.porPagina).itensPagina;
+            const chavesPagina = new Set(itensNaPagina.map(b => b.chave));
             const selecionadasVisiveis = listaVisivel.filter(b => estado.selecionados.has(b.chave));
+            const selecionadasPagina = itensNaPagina.filter(b => estado.selecionados.has(b.chave));
             const qtd = selecionadasVisiveis.length;
 
             const checkTodos = el('marcar-todos');
             if (checkTodos) {
-                checkTodos.checked = listaVisivel.length > 0 && qtd === listaVisivel.length;
-                checkTodos.indeterminate = qtd > 0 && qtd < listaVisivel.length;
-                checkTodos.disabled = listaVisivel.length === 0;
+                checkTodos.checked = itensNaPagina.length > 0 && selecionadasPagina.length === itensNaPagina.length;
+                checkTodos.indeterminate = selecionadasPagina.length > 0 && selecionadasPagina.length < itensNaPagina.length;
+                checkTodos.disabled = itensNaPagina.length === 0;
             }
 
             const barra = el('acoes-lote');
@@ -291,7 +354,7 @@
 
             // Sincroniza checkboxes individuais se necessário
             el('corpo')?.querySelectorAll('.linha-check').forEach(chk => {
-                if (chavesVisiveis.has(chk.dataset.chave)) {
+                if (chavesPagina.has(chk.dataset.chave)) {
                     chk.checked = estado.selecionados.has(chk.dataset.chave);
                 }
             });
@@ -299,21 +362,38 @@
 
         function renderizar() {
             const branches = branchesFiltradas();
+            atualizarContadoresAbas();
+            sincronizarAbasPendentes();
+            atualizarBadgeFiltros();
             renderizarResumo(branches);
 
             const corpo = el('corpo');
             if (!corpo) return;
 
+            const pag = paginarLista(branches, estado.pagina, estado.porPagina);
+            estado.pagina = pag.pagina;
+
             if (branches.length === 0) {
                 corpo.innerHTML = '';
                 el('vazio')?.classList.remove('oculto');
-                atualizarBarraLote(branches);
-                return;
+                atualizarBarraLote(branches, []);
+            } else {
+                el('vazio')?.classList.add('oculto');
+                corpo.innerHTML = pag.itensPagina.map(htmlLinha).join('');
+                atualizarBarraLote(branches, pag.itensPagina);
             }
 
-            el('vazio')?.classList.add('oculto');
-            corpo.innerHTML = branches.map(htmlLinha).join('');
-            atualizarBarraLote(branches);
+            renderizarPaginacao(el('paginacao-pendentes'), {
+                total: branches.length,
+                pagina: estado.pagina,
+                porPagina: estado.porPagina,
+                opcoesTamanho: [10, 20, 50, 0],
+                rotuloSingular: 'tarefa',
+                rotuloPlural: 'tarefas',
+                dica: 'Clique nas revisões para detalhes ou nos cabeçalhos para ordenar',
+                onMudarPagina: p => { estado.pagina = p; renderizar(); },
+                onMudarTamanho: t => { estado.porPagina = t; estado.pagina = 1; renderizar(); }
+            });
         }
 
         function renderizarResumo(branches) {
@@ -1177,48 +1257,89 @@
             }, { signal });
             el('cfg-salvar').addEventListener('click', salvarConfig, { signal });
 
+            el('btn-toggle-filtros')?.addEventListener('click', () => {
+                const painel = el('filtros-avancados');
+                const btn = el('btn-toggle-filtros');
+                if (!painel) return;
+                const colapsado = painel.classList.toggle('colapsado');
+                btn?.setAttribute('aria-expanded', String(!colapsado));
+            }, { signal });
+
+            const tabsPendentes = [...container.querySelectorAll('[data-tabs="pendentes"] [role="tab"]')];
+            tabsPendentes.forEach((tab, idx) => {
+                const aplicarAba = id => {
+                    estado.somenteProntas = id === 'prontas';
+                    estado.mostrarMescladas = id === 'todas';
+                    estado.pagina = 1;
+                    el('filtro-prontas').checked = estado.somenteProntas;
+                    el('filtro-mescladas').checked = estado.mostrarMescladas;
+                    salvarFiltros();
+                    renderizar();
+                };
+                tab.addEventListener('click', () => aplicarAba(tab.dataset.tab), { signal });
+                tab.addEventListener('keydown', evento => {
+                    let alvo = -1;
+                    if (evento.key === 'ArrowRight') alvo = (idx + 1) % tabsPendentes.length;
+                    else if (evento.key === 'ArrowLeft') alvo = (idx - 1 + tabsPendentes.length) % tabsPendentes.length;
+                    else if (evento.key === 'Home') alvo = 0;
+                    else if (evento.key === 'End') alvo = tabsPendentes.length - 1;
+                    if (alvo >= 0) {
+                        evento.preventDefault();
+                        aplicarAba(tabsPendentes[alvo].dataset.tab);
+                        tabsPendentes[alvo].focus();
+                    }
+                }, { signal });
+            });
+
             el('limpar-filtros')?.addEventListener('click', limparFiltros, { signal });
             el('btn-vazio-limpar')?.addEventListener('click', limparFiltros, { signal });
             el('btn-vazio-atualizar')?.addEventListener('click', () => carregar(), { signal });
 
             el('filtro-responsavel').addEventListener('change', evento => {
                 estado.responsavel = evento.target.value;
+                estado.pagina = 1;
                 salvarFiltros();
                 renderizar();
             }, { signal });
 
             el('filtro-sistema').addEventListener('change', evento => {
                 estado.sistema = evento.target.value;
+                estado.pagina = 1;
                 salvarFiltros();
                 renderizar();
             }, { signal });
 
             el('filtro-ano').addEventListener('change', evento => {
                 estado.ano = evento.target.value;
+                estado.pagina = 1;
                 salvarFiltros();
                 carregar();
             }, { signal });
 
             el('filtro-situacao').addEventListener('change', evento => {
                 estado.situacao = evento.target.value;
+                estado.pagina = 1;
                 salvarFiltros();
                 renderizar();
             }, { signal });
 
             el('filtro-versao').addEventListener('change', evento => {
                 estado.versao = evento.target.value;
+                estado.pagina = 1;
                 salvarFiltros();
                 renderizar();
             }, { signal });
 
             el('filtro-prontas').addEventListener('change', evento => {
                 estado.somenteProntas = evento.target.checked;
+                estado.pagina = 1;
                 salvarFiltros();
                 renderizar();
             }, { signal });
 
             el('filtro-busca').addEventListener('input', evento => {
                 estado.busca = evento.target.value;
+                estado.pagina = 1;
                 salvarFiltros();
                 clearTimeout(temporizadorBusca);
                 temporizadorBusca = setTimeout(renderizar, 200);
@@ -1226,6 +1347,7 @@
 
             el('filtro-mescladas').addEventListener('change', evento => {
                 estado.mostrarMescladas = evento.target.checked;
+                estado.pagina = 1;
                 salvarFiltros();
                 renderizar();
             }, { signal });
@@ -1241,6 +1363,7 @@
                         estado.sortCol = col;
                         estado.sortDir = 'asc';
                     }
+                    estado.pagina = 1;
                     container.querySelectorAll('#tabela thead th.sortable').forEach(outro => {
                         if (outro === th) {
                             outro.dataset.dir = estado.sortDir;
@@ -1254,15 +1377,16 @@
                 }, { signal });
             });
 
-            // Seleção em lote
+            // Seleção em lote (seleciona/desmarca itens da página atual)
             el('marcar-todos')?.addEventListener('change', evento => {
                 const marcado = evento.target.checked;
                 const visiveis = branchesFiltradas();
-                for (const branch of visiveis) {
+                const itensPagina = paginarLista(visiveis, estado.pagina, estado.porPagina).itensPagina;
+                for (const branch of itensPagina) {
                     if (marcado) estado.selecionados.add(branch.chave);
                     else estado.selecionados.delete(branch.chave);
                 }
-                atualizarBarraLote(visiveis);
+                atualizarBarraLote(visiveis, itensPagina);
             }, { signal });
 
             el('corpo').addEventListener('change', evento => {
@@ -1332,6 +1456,8 @@
 
         preencherAnos();
         restaurarFiltrosEstaticos();
+        atualizarBadgeFiltros(true);
+        sincronizarAbasPendentes();
         ligarEventos();
         verificarConfig();
 

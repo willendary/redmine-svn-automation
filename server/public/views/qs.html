@@ -1,0 +1,214 @@
+<!-- View: Acompanhamento QS -->
+<div class="topo">
+  <div>
+    <h1>Acompanhamento QS</h1>
+    <p class="subtitulo">Acompanhe tarefas encaminhadas ao QS e receba notificações assim que os testes forem concluídos.</p>
+  </div>
+  <div class="acoes-topo">
+    <button class="btn secundario" id="btn-ativar-alertas" type="button" data-icon="bell">Ativar alertas do Windows</button>
+    <button class="btn secundario" id="btn-testar-alerta" type="button" data-icon="check">Testar alerta</button>
+    <button class="btn" id="btn-verificar-qs" type="button" data-icon="refresh">Verificar agora</button>
+  </div>
+</div>
+
+<div id="resumo-qs" class="resumo">
+  <div class="chip destaque"><span>No QS agora</span><strong id="kpi-no-qs">—</strong><span class="metric-note" id="kpi-no-qs-nota">Aguardando ou em teste</span></div>
+  <div class="chip"><span>Em teste agora</span><strong id="kpi-em-teste">—</strong><span class="metric-note">Em andamento no QS</span></div>
+  <div class="chip"><span>Aprovadas (Teste OK)</span><strong id="kpi-aprovadas">—</strong><span class="metric-note">Concluídas com sucesso</span></div>
+  <div class="chip"><span>Reprovadas (Teste NOK)</span><strong id="kpi-reprovadas">—</strong><span class="metric-note">Requerem atenção / retorno</span></div>
+</div>
+
+<div id="aviso"></div>
+
+<section class="card qs-control-bar" aria-label="Status do monitoramento e acompanhamento manual">
+  <div class="qs-monitor-status">
+    <span class="qs-status-dot" id="qs-monitor-dot" aria-hidden="true"></span>
+    <div>
+      <strong id="qs-monitor-titulo">Monitoramento automático do QS</strong>
+      <p id="qs-monitor-detalhe" class="meta">Consultando Redmine...</p>
+    </div>
+  </div>
+  <form class="qs-watch-form" id="form-observar-qs">
+    <label for="input-observar-id" class="sr-only">Número da tarefa para acompanhar</label>
+    <input type="text" id="input-observar-id" inputmode="numeric" placeholder="Acompanhar outra tarefa (#ID dev ou QS)..." aria-label="Número da tarefa para acompanhar">
+    <button type="submit" class="btn secundario" id="btn-observar-tarefa">＋ Acompanhar</button>
+  </form>
+</section>
+
+<section class="card qs-filter-bar" aria-label="Filtro de tarefas do QS">
+  <div class="qs-filter-head">
+    <div>
+      <strong>Ver tarefas</strong>
+      <p class="meta" id="qs-filtro-descricao">Mostrando tarefas encaminhadas por você ao QS.</p>
+    </div>
+    <div class="qs-filter-controls">
+      <select id="filtro-qs-escopo" class="sprint-filter-select" aria-label="Escolher origem das tarefas do QS">
+        <option value="meu">Encaminhadas por mim</option>
+        <option value="todos">De qualquer pessoa</option>
+        <option value="pessoas">De pessoas específicas</option>
+        <option value="projeto">Por projeto</option>
+      </select>
+      <select id="filtro-qs-projeto" class="sprint-filter-select oculto" aria-label="Filtrar por projeto">
+        <option value="">Selecione um projeto...</option>
+      </select>
+    </div>
+  </div>
+  <div id="campo-qs-pessoas" class="qs-filter-pessoas oculto" role="group" aria-label="Selecionar pessoas"></div>
+</section>
+
+<div class="page-tabs-bar">
+  <div class="page-tabs" role="tablist" aria-label="Seções do acompanhamento QS" data-tabs="qs">
+    <button type="button" class="page-tab ativo" role="tab" id="tab-qs-ativas" data-tab="ativas" aria-selected="true" aria-controls="painel-qs-ativas" data-icon="clipboard-check">
+      <span>No QS</span>
+      <span class="tab-badge" id="badge-qs-ativas">—</span>
+    </button>
+    <button type="button" class="page-tab" role="tab" id="tab-qs-concluidas" data-tab="concluidas" aria-selected="false" aria-controls="painel-qs-concluidas" data-icon="check">
+      <span>Concluídas pelo QS</span>
+      <span class="tab-badge" id="badge-qs-concluidas">—</span>
+    </button>
+    <button type="button" class="page-tab" role="tab" id="tab-qs-notificacoes" data-tab="notificacoes" aria-selected="false" aria-controls="painel-qs-notificacoes" data-icon="bell">
+      <span>Notificações</span>
+      <span class="tab-badge" id="badge-qs-notificacoes">0</span>
+    </button>
+    <button type="button" class="page-tab" role="tab" id="tab-qs-envio" data-tab="envio" aria-selected="false" aria-controls="painel-qs-envio" data-icon="tasks">
+      <span>Aguardando envio</span>
+      <span class="tab-badge" id="badge-qs-envio">—</span>
+    </button>
+  </div>
+</div>
+
+<!-- Aba 1: Tarefas no QS -->
+<div class="tab-panel ativo" id="painel-qs-ativas" role="tabpanel" aria-labelledby="tab-qs-ativas" data-tab-panel="ativas" data-tab-group="qs">
+  <section class="card" aria-label="Tarefas atualmente no QS">
+    <div class="table-toolbar">
+      <div>
+        <h2>Tarefas no QS <span class="section-count" id="total-qs-ativas">—</span></h2>
+        <p class="section-description">Tarefas encaminhadas que estão aguardando na fila ou em execução pelo QS.</p>
+      </div>
+      <div class="table-toolbar-controls">
+        <select id="filtro-status-ativas" class="sprint-filter-select" aria-label="Filtrar por situação no QS">
+          <option value="todas">Todas as situações</option>
+          <option value="aguardando">Na fila (Nova)</option>
+          <option value="em_teste">Em andamento</option>
+          <option value="interrompida">Interrompida</option>
+          <option value="aguardando_envio">Observada (aguardando QS)</option>
+        </select>
+        <div class="search-field">
+          <span data-icon-only="search"></span>
+          <input type="search" id="filtro-qs-ativas" aria-label="Buscar tarefas no QS" placeholder="Buscar por título, #ID, sistema ou testador...">
+          <kbd class="search-shortcut">/</kbd>
+        </div>
+      </div>
+    </div>
+    <div class="tabela-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Tarefa (Dev / QS)</th>
+            <th>Situação no QS</th>
+            <th>Testador / Sprint QS</th>
+            <th>Tempo no QS</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="corpo-qs-ativas">
+          <tr><td colspan="5" class="carregando"><div class="skeleton-row"></div></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div id="paginacao-qs-ativas"></div>
+  </section>
+</div>
+
+<!-- Aba 2: Concluídas pelo QS -->
+<div class="tab-panel" id="painel-qs-concluidas" role="tabpanel" aria-labelledby="tab-qs-concluidas" data-tab-panel="concluidas" data-tab-group="qs">
+  <section class="card" aria-label="Tarefas concluídas pelo QS">
+    <div class="table-toolbar">
+      <div>
+        <h2>Testes concluídos <span class="section-count" id="total-qs-concluidas">—</span></h2>
+        <p class="section-description">Resultados recentes de Teste OK e Teste NOK com parecer completo do QS.</p>
+      </div>
+      <div class="table-toolbar-controls">
+        <select id="filtro-resultado-concluidas" class="sprint-filter-select" aria-label="Filtrar por resultado do QS">
+          <option value="todas">Todos os resultados</option>
+          <option value="aprovada">Somente Teste OK</option>
+          <option value="reprovada">Somente Teste NOK</option>
+          <option value="cancelada">Canceladas</option>
+        </select>
+        <div class="search-field">
+          <span data-icon-only="search"></span>
+          <input type="search" id="filtro-qs-concluidas" aria-label="Buscar tarefas concluídas pelo QS" placeholder="Buscar por título, #ID ou testador...">
+        </div>
+      </div>
+    </div>
+    <div class="tabela-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Tarefa (Dev / QS)</th>
+            <th>Resultado</th>
+            <th>Testador</th>
+            <th>Concluída em</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="corpo-qs-concluidas">
+          <tr><td colspan="5" class="carregando"><div class="skeleton-row"></div></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div id="paginacao-qs-concluidas"></div>
+  </section>
+</div>
+
+<!-- Aba 3: Notificações -->
+<div class="tab-panel" id="painel-qs-notificacoes" role="tabpanel" aria-labelledby="tab-qs-notificacoes" data-tab-panel="notificacoes" data-tab-group="qs">
+  <section class="card" aria-label="Histórico de notificações do QS">
+    <div class="table-toolbar">
+      <div>
+        <h2>Notificações do QS <span class="section-count" id="total-qs-notificacoes">0</span></h2>
+        <p class="section-description">Alertas gerados quando o QS conclui ou atualiza os testes das suas tarefas.</p>
+      </div>
+      <div class="table-toolbar-controls">
+        <button type="button" class="btn secundario" id="btn-ler-todas-qs">Marcar todas como lidas</button>
+        <button type="button" class="btn secundario" id="btn-limpar-notifs-qs" data-icon="trash">Limpar histórico</button>
+      </div>
+    </div>
+    <div id="lista-qs-notificacoes" class="qs-notificacoes-lista"></div>
+    <div id="paginacao-qs-notificacoes"></div>
+  </section>
+</div>
+
+<!-- Aba 4: Aguardando envio ao QS -->
+<div class="tab-panel" id="painel-qs-envio" role="tabpanel" aria-labelledby="tab-qs-envio" data-tab-panel="envio" data-tab-group="qs">
+  <section class="card" aria-label="Tarefas resolvidas aguardando envio ao QS">
+    <div class="table-toolbar">
+      <div>
+        <h2>Aguardando encaminhamento ao QS <span class="section-count" id="total-qs-envio">—</span></h2>
+        <p class="section-description">Tarefas resolvidas que ainda aguardam ser encaminhadas ao projeto QS no Redmine.</p>
+      </div>
+      <div class="table-toolbar-controls">
+        <div class="search-field">
+          <span data-icon-only="search"></span>
+          <input type="search" id="filtro-qs-envio" aria-label="Buscar tarefas aguardando envio" placeholder="Buscar por título, #ID ou sistema...">
+        </div>
+      </div>
+    </div>
+    <div class="tabela-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Tarefa Dev</th>
+            <th>Sprint / Versão teste</th>
+            <th>Etapa atual</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="corpo-qs-envio">
+          <tr><td colspan="4" class="carregando"><div class="skeleton-row"></div></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div id="paginacao-qs-envio"></div>
+  </section>
+</div>

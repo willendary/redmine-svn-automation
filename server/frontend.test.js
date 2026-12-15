@@ -18,10 +18,92 @@ const revision2 = { revisao: 12399, mensagem: 'Ajuste boletos', data: '2026-11-1
 const branch = { chave: 'branch-93555', taskId: 93555, sistema: 'financeiro', pastaBranch: '2026/11/T93555', versao: '2026.11', branchUrl: 'https://svn.example/branch', tarefa: { ...task, responsavel: 'Dev', versaoTeste: '2026.11.1' }, status: 'pendente', revisoes: [revision], pendentes: [revision], ultimaRevisao: revision, diasUltimaRevisao: 0 };
 const branch2 = { chave: 'branch-81000', taskId: 81000, sistema: 'skyboletos', pastaBranch: '2026/11/T81000', versao: '2026.11', branchUrl: 'https://svn.example/branch-81000', tarefa: { ...task, id: 81000, assunto: 'Boleto bancário', responsavel: 'Ana', status: 'Resolvida', versaoTeste: '2026.11.2' }, status: 'pendente', revisoes: [revision2, revision], pendentes: [revision2, revision], ultimaRevisao: revision2, diasUltimaRevisao: 2 };
 
+const qsTaskAtiva = {
+  chave: 'qs:96897',
+  qsId: 96897,
+  devId: 96332,
+  assunto: 'SkyAtendimento - Migracao e modernizacao para o Delphi 10.2 Tokyo',
+  projeto: 'Equipe Financeiro',
+  sistema: 'SkyAtendimento',
+  statusQs: 'Nova',
+  classificacao: 'aguardando',
+  responsavelQs: '',
+  sprintQs: 'Tarefas para testar',
+  progressoQs: 0,
+  versaoTeste: '2026.10.21.100',
+  diasNoQs: 55,
+  atualizadoEm: '2026-12-10T11:55:33Z',
+  urlQs: 'https://redmine.example/issues/96897',
+  urlDev: 'https://redmine.example/issues/96332',
+  observadaManual: false
+};
+const qsTaskConcluida = {
+  chave: 'qs:95682',
+  qsId: 95682,
+  devId: 94907,
+  assunto: 'Financeiro - Procedures totalizadoras',
+  projeto: 'Equipe Financeiro',
+  sistema: 'Financeiro',
+  statusQs: 'Teste OK',
+  classificacao: 'aprovada',
+  responsavelQs: 'Diego Caetano',
+  sprintQs: '2026-19',
+  progressoQs: 100,
+  versaoTeste: '2026.08.10.100',
+  resultadoOk: 'Cenários validados com sucesso.',
+  resultadoNok: '',
+  categoriaNok: '',
+  dataResolvidaQs: '2026-09-21T12:25:49Z',
+  atualizadoEm: '2026-09-21T12:25:49Z',
+  urlQs: 'https://redmine.example/issues/95682',
+  urlDev: 'https://redmine.example/issues/94907',
+  observadaManual: false
+};
+const qsNotifFake = {
+  id: 'qs-notif-1',
+  tipo: 'aprovada',
+  titulo: 'QS aprovou T#94907 (Teste OK)',
+  mensagem: 'Financeiro - Procedures totalizadoras · Teste OK por Diego Caetano.',
+  resumoResultado: 'Cenários validados com sucesso.',
+  devId: 94907,
+  qsId: 95682,
+  statusAnterior: 'Em andamento',
+  statusNovo: 'Teste OK',
+  urlQs: 'https://redmine.example/issues/95682',
+  urlDev: 'https://redmine.example/issues/94907',
+  criadaEm: '2026-12-15T14:00:00Z',
+  lida: false
+};
+const qsDadosDefault = {
+  success: true,
+  usuario: { id: 130, nome: 'Willian Oliveira' },
+  tarefas: [qsTaskAtiva, qsTaskConcluida],
+  aguardandoEnvio: [],
+  notificacoes: [qsNotifFake],
+  naoLidas: 1,
+  noQsAgora: 1,
+  emTesteAgora: 0,
+  observadas: [],
+  ultimaVerificacao: '2026-12-15T14:30:00Z',
+  monitorAtivo: true,
+  notificarInicio: false,
+  notificacaoNavegador: true,
+  intervaloMinutos: 2,
+  novasNotificacoes: []
+};
+
 const routes = {
   '/config-redmine': { configurado: true, url: 'https://redmine.example' },
   '/preferencias': preferences,
   '/projetos': { success: true, projetos: [{ chave: 'financeiro', branch: 'Financeiro', tag: 'financeiro', padrao: true }] },
+  '/qs/notificacoes': { success: true, naoLidas: 1, noQsAgora: 1, emTesteAgora: 0, notificacoes: [qsNotifFake], notificacaoNavegador: true, ultimaVerificacao: '2026-12-15T14:30:00Z', monitorAtivo: true },
+  '/qs/dados': qsDadosDefault,
+  '/qs/verificar': qsDadosDefault,
+  '/qs/filtros': { success: true, pessoas: ['Jones Rosa', 'Willian Oliveira'], projetos: ['Equipe Financeiro', 'Equipe Imóveis'] },
+  '/qs/notificacoes/ler': { success: true, naoLidas: 0, noQsAgora: 1, emTesteAgora: 0, notificacoes: [{ ...qsNotifFake, lida: true }] },
+  '/qs/notificacoes/limpar': { success: true, naoLidas: 0, notificacoes: [] },
+  '/qs/observar': { ...qsDadosDefault, observadas: [96332] },
+  '/qs/testar-notificacao': { success: true, notificacao: qsNotifFake, naoLidas: 2, notificacoes: [qsNotifFake] },
   '/minhas-tarefas/dados': { tarefas: [task], dias: [{ dia: '2026-11-11', horas: 3.6 }, { dia: '2026-11-10', horas: 7.5 }], totalHoje: 3.6, atividades: [{ id: 9, nome: 'Desenvolvimento', padrao: true }] },
   '/minhas-tarefas/visao-semanal': { semana: { totalSemana: 35, metaSemana: 35, dias: [{ nome: 'Segunda', dataIso: '2026-11-09', diaCurto: '09/11', horas: 7, atingiuMeta: true }, { nome: 'Terça', dataIso: '2026-11-10', diaCurto: '10/11', horas: 7, atingiuMeta: true }, { nome: 'Quarta', dataIso: '2026-11-11', diaCurto: '11/11', horas: 7, atingiuMeta: true }, { nome: 'Quinta', dataIso: '2026-11-12', diaCurto: '12/11', horas: 7, atingiuMeta: true }, { nome: 'Sexta', dataIso: '2026-11-13', diaCurto: '13/11', horas: 7, atingiuMeta: true }] }, sprint: { sprint: 'Sprint 2026.11', totalHoras: 35 } },
   '/minhas-tarefas/heatmap': { success: true, heatmap: [{ dia: hojeIso, horas: 3.6 }, { dia: ontemIso, horas: 7.5 }] },
@@ -117,7 +199,7 @@ async function open(t, name, options = {}) {
   };
 }
 
-for (const name of ['pendentes', 'minhas-tarefas', 'tarefa', 'config', 'logs']) {
+for (const name of ['pendentes', 'minhas-tarefas', 'qs', 'tarefa', 'config', 'logs']) {
   test(name + ': inicializa navegação SPA, mantém IDs únicos e alterna temas', async t => {
     const { document, window, errors } = await open(t, name);
     const ids = [...document.querySelectorAll('[id]')].map(el => el.id);
@@ -468,4 +550,242 @@ test('falha de API é exibida com mensagem útil', async t => {
   assert.match(document.getElementById('aviso').textContent, /temporariamente indisponível/);
   assert.doesNotMatch(document.getElementById('corpo').textContent, /Carregando/);
   assert.doesNotMatch(document.getElementById('dias').textContent, /Carregando/);
+});
+
+test('minhas-tarefas: abas alternam painéis com teclado/clique e pagina tarefas, histórico e sprints', async t => {
+  const muitasTarefas = Array.from({ length: 14 }, (_, i) => ({
+    ...task,
+    id: 90000 + i,
+    assunto: `Tarefa paginada ${i + 1}`,
+    sprint: i < 7 ? '2026-23 (09/11 a 20/11)' : '2026-22 (26/10 a 06/11)'
+  }));
+  const muitosDias = Array.from({ length: 10 }, (_, i) => ({
+    dia: `2026-11-${String(20 - i).padStart(2, '0')}`,
+    horas: i % 2 === 0 ? 7 : 4
+  }));
+  const muitasSprints = Array.from({ length: 8 }, (_, i) => ({
+    nome: `2026-${23 - i} (01/11 a 14/11)`,
+    codigo: `2026-${23 - i}`,
+    inicio: '2026-11-01',
+    fim: '2026-11-14',
+    status: i === 0 ? 'open' : 'closed',
+    atual: i === 0,
+    totalHoras: 70 - i,
+    diasUteis: 10,
+    metaHoras: 70,
+    diasComRegistro: 10,
+    percentual: 100 - i,
+    diferencaHoras: -i
+  }));
+
+  const { document, window, errors } = await open(t, 'minhas-tarefas', {
+    routes: {
+      '/minhas-tarefas/dados': { tarefas: muitasTarefas, dias: muitosDias, totalHoje: 3.6, atividades: [{ id: 9, nome: 'Desenvolvimento', padrao: true }] },
+      '/minhas-tarefas/sprints': { success: true, sprints: muitasSprints }
+    }
+  });
+
+  // Aba Tarefas ativa inicialmente, paginada em 10 por página
+  assert.equal(document.getElementById('tab-tarefas').getAttribute('aria-selected'), 'true');
+  assert.ok(document.getElementById('painel-tab-tarefas').classList.contains('ativo'));
+  assert.equal(document.querySelectorAll('#corpo tr[data-tarefa]').length, 10);
+  assert.equal(document.getElementById('badge-tab-tarefas').textContent, '14');
+
+  // Ir para página 2 de tarefas (restam 4 tarefas)
+  document.querySelector('#paginacao-tarefas [data-pag-ir="2"]').click();
+  assert.equal(document.querySelectorAll('#corpo tr[data-tarefa]').length, 4);
+
+  // Filtrar por sprint volta para página 1 e exibe apenas as 7 da sprint 2026-22
+  const filtroSprint = document.getElementById('filtro-sprint');
+  filtroSprint.value = '2026-22 (26/10 a 06/11)';
+  filtroSprint.dispatchEvent(new window.Event('change'));
+  assert.equal(document.querySelectorAll('#corpo tr[data-tarefa]').length, 7);
+
+  // Navegar para aba Histórico via clique e conferir paginação de 7 dias
+  document.getElementById('tab-historico').click();
+  assert.equal(document.getElementById('tab-historico').getAttribute('aria-selected'), 'true');
+  assert.ok(document.getElementById('painel-tab-historico').classList.contains('ativo'));
+  assert.ok(!document.getElementById('painel-tab-tarefas').classList.contains('ativo'));
+  assert.equal(document.querySelectorAll('#dias tr.linha-dia').length, 7);
+  document.querySelector('#paginacao-historico [data-pag-ir="2"]').click();
+  assert.equal(document.querySelectorAll('#dias tr.linha-dia').length, 3);
+
+  // Navegar para aba Sprints via teclado (ArrowRight 2x: historico -> semana -> sprints)
+  const tabHistorico = document.getElementById('tab-historico');
+  tabHistorico.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  assert.ok(document.getElementById('painel-tab-semana').classList.contains('ativo'));
+  document.getElementById('tab-semana').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  assert.ok(document.getElementById('painel-tab-sprints').classList.contains('ativo'));
+  assert.equal(document.querySelectorAll('#sprints-wrapper tbody tr').length, 6);
+  document.querySelector('#paginacao-sprints [data-pag-ir="2"]').click();
+  assert.equal(document.querySelectorAll('#sprints-wrapper tbody tr').length, 2);
+  assert.deepEqual(errors, []);
+});
+
+test('pendentes: abas rápidas, filtros retráteis e paginação de branches funcionam corretamente', async t => {
+  const muitasBranches = Array.from({ length: 13 }, (_, i) => ({
+    ...branch,
+    chave: `branch-${95000 + i}`,
+    taskId: 95000 + i,
+    status: i === 12 ? 'mesclado' : 'pendente',
+    pendentes: i === 12 ? [] : [revision],
+    tarefa: { ...task, id: 95000 + i, responsavel: 'Dev', fechada: i < 3, versaoTeste: i < 3 ? '2026.12.1' : '' }
+  }));
+
+  const { document, window, errors } = await open(t, 'pendentes', {
+    routes: {
+      '/merge-pendentes': {
+        branches: muitasBranches,
+        responsaveis: ['Dev'],
+        redmine: { configurado: true },
+        geradoEm: '2026-12-14T10:00:00Z'
+      }
+    }
+  });
+
+  // 12 pendentes (1 mesclada oculta), exibindo 10 na página 1
+  assert.equal(document.getElementById('badge-tab-pendentes').textContent, '12');
+  assert.equal(document.getElementById('badge-tab-prontas').textContent, '3');
+  assert.equal(document.getElementById('badge-tab-todas').textContent, '13');
+  assert.equal(document.querySelectorAll('#corpo tr.linha').length, 10);
+
+  // Página 2 mostra as 2 restantes
+  document.querySelector('#paginacao-pendentes [data-pag-ir="2"]').click();
+  assert.equal(document.querySelectorAll('#corpo tr.linha').length, 2);
+
+  // Aba Prontas p/ merge volta para página 1 e mostra 3
+  document.getElementById('tab-pend-prontas').click();
+  assert.equal(document.querySelectorAll('#corpo tr.linha').length, 3);
+  assert.equal(document.getElementById('filtro-prontas').checked, true);
+
+  // Aba Todas (c/ mescladas) inclui a mesclada (13 no total -> 10 na pág 1)
+  document.getElementById('tab-pend-todas').click();
+  assert.equal(document.getElementById('total-resultados').textContent, '13');
+  assert.equal(document.querySelectorAll('#corpo tr.linha').length, 10);
+
+  // Toggle de filtros avançados expande e recolhe
+  const painelFiltros = document.getElementById('filtros-avancados');
+  const btnToggle = document.getElementById('btn-toggle-filtros');
+  assert.ok(painelFiltros.classList.contains('colapsado'));
+  btnToggle.click();
+  assert.ok(!painelFiltros.classList.contains('colapsado'));
+  assert.equal(btnToggle.getAttribute('aria-expanded'), 'true');
+  assert.deepEqual(errors, []);
+});
+
+test('config, tarefa e logs: abas e paginação reduzem scroll em todas as telas', async t => {
+  const projetos = Array.from({ length: 12 }, (_, i) => ({
+    chave: `mod${i}`,
+    branch: `Mod${i}`,
+    tag: `mod${i}`,
+    padrao: i === 0
+  }));
+  const cfg = await open(t, 'config', { routes: { '/projetos': { success: true, projetos } } });
+  assert.ok(cfg.document.getElementById('painel-cfg-preferencias').classList.contains('ativo'));
+  cfg.document.getElementById('tab-cfg-projetos').click();
+  assert.ok(cfg.document.getElementById('painel-cfg-projetos').classList.contains('ativo'));
+  assert.equal(cfg.document.querySelectorAll('#lista-projetos tr').length, 10);
+  cfg.document.querySelector('#paginacao-projetos [data-pag-ir="2"]').click();
+  assert.equal(cfg.document.querySelectorAll('#lista-projetos tr').length, 2);
+
+  const fluxoGrande = Array.from({ length: 10 }, (_, i) => ({ ...task, id: 93555 + i, assunto: `Relacionada ${i}` }));
+  const trf = await open(t, 'tarefa', {
+    routes: { '/tarefa/93555/dados': { tarefa: task, branch: { encontrada: true, url: 'https://svn.example/b' }, fluxo: fluxoGrande } }
+  });
+  assert.ok(trf.document.getElementById('painel-tarefa-branch').classList.contains('ativo'));
+  trf.document.getElementById('tab-tarefa-fluxo').click();
+  assert.ok(trf.document.getElementById('painel-tarefa-fluxo').classList.contains('ativo'));
+  assert.equal(trf.document.querySelectorAll('#fluxo tr').length, 8);
+  trf.document.querySelector('#paginacao-fluxo [data-pag-ir="2"]').click();
+  assert.equal(trf.document.querySelectorAll('#fluxo tr').length, 2);
+
+  const linhasLog = Array.from({ length: 65 }, (_, i) => `[10:${String(i).padStart(2, '0')}:00] [${i % 5 === 0 ? 'ERROR' : 'INFO'}] Evento ${i + 1}`);
+  const lg = await open(t, 'logs', { routes: { '/logs/dados': { logs: linhasLog } } });
+  assert.equal(lg.document.getElementById('badge-log-todos').textContent, '65');
+  assert.equal(lg.document.getElementById('badge-log-error').textContent, '13');
+  // Página mais recente (pág 2 de 50 por página) mostra os 15 últimos eventos
+  assert.equal(lg.document.getElementById('logs').textContent.split('\n').length, 15);
+  lg.document.getElementById('tab-log-error').click();
+  assert.equal(lg.document.getElementById('logs').textContent.split('\n').length, 13);
+});
+
+test('modo escuro: CSS protege linhas do histórico, sprints e botões contra fundo branco ilegível', () => {
+  const tailwindCompilado = fs.readFileSync(path.join(publicDir, 'tailwind.css'), 'utf8');
+  const tasksCss = fs.readFileSync(path.join(publicDir, 'css', 'tasks.css'), 'utf8');
+  const buttonsCss = fs.readFileSync(path.join(publicDir, 'css', 'buttons.css'), 'utf8');
+  const tablesCss = fs.readFileSync(path.join(publicDir, 'css', 'tables.css'), 'utf8');
+
+  assert.doesNotMatch(tailwindCompilado, /\.linha-dia:hover td\{background-color:var\(--color-slate-50\)\}/);
+  assert.doesNotMatch(tailwindCompilado, /\.linha-dia\.aberto td\{[^}]*var\(--color-slate-50\)/);
+  assert.match(tasksCss, /html\[data-theme="dark"\]\s+\.linha-dia:hover\s*>\s*td/);
+  assert.match(tasksCss, /html\[data-theme="dark"\]\s+\.linha-dia\.aberto\s*>\s*td/);
+  assert.match(tasksCss, /html\[data-theme="dark"\]\s+\.sprint-row-atual:hover\s*>\s*td/);
+  assert.match(buttonsCss, /html\[data-theme="dark"\]\s+\.button\.secondary:hover/);
+  assert.match(tablesCss, /html\[data-theme="dark"\]\s+\.acao:hover/);
+});
+
+test('qs: exibe tarefas no QS, abre parecer concluído, sino na topbar e marca notificações lidas', async t => {
+  const { document, window, requests, errors } = await open(t, 'qs');
+
+  // KPIs e lista de tarefas no QS carregados
+  assert.equal(document.getElementById('kpi-no-qs').textContent, '1');
+  assert.equal(document.getElementById('kpi-aprovadas').textContent, '1');
+  assert.equal(document.getElementById('badge-qs-ativas').textContent, '1');
+  assert.match(document.getElementById('corpo-qs-ativas').textContent, /SkyAtendimento/);
+  assert.match(document.getElementById('corpo-qs-ativas').textContent, /QS #96897/);
+
+  // Sino na topbar mostra contador de não lidas e abre popover
+  const badgeTopbar = document.getElementById('qsNotifBadge');
+  assert.equal(badgeTopbar.textContent, '1');
+  assert.ok(!badgeTopbar.classList.contains('oculto'));
+  document.getElementById('qsNotifBtn').click();
+  const popover = document.getElementById('qs-notif-popover');
+  assert.ok(popover, 'Popover do sino deve abrir ao clicar');
+  assert.match(popover.textContent, /QS aprovou T#94907/);
+
+  // Aba Concluídas abre modal de parecer do QS
+  document.getElementById('tab-qs-concluidas').click();
+  assert.ok(document.getElementById('painel-qs-concluidas').classList.contains('ativo'));
+  document.querySelector('[data-ver-parecer="qs:95682"]').click();
+  const modal = document.querySelector('.modal-overlay');
+  assert.ok(modal, 'Modal de parecer do QS deve abrir');
+  assert.match(modal.textContent, /Cenários validados com sucesso/);
+  modal.querySelector('[data-fechar]').click();
+
+  // Aba Notificações marca todas como lidas
+  document.getElementById('tab-qs-notificacoes').click();
+  document.getElementById('btn-ler-todas-qs').click();
+  await flush(40);
+  assert.ok(requests.some(r => r.pathname === '/qs/notificacoes/ler' && r.method === 'POST'));
+  assert.equal(document.getElementById('qsNotifBadge').classList.contains('oculto'), true);
+
+  // Filtro de escopo: pessoas específicas e projeto
+  document.getElementById('tab-qs-ativas').click();
+  const escopo = document.getElementById('filtro-qs-escopo');
+  escopo.value = 'pessoas';
+  escopo.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await flush(60);
+  assert.ok(requests.some(r => r.pathname === '/qs/filtros'));
+  const opcaoPessoa = [...document.querySelectorAll('#campo-qs-pessoas input[type="checkbox"]')]
+    .find(input => input.value === 'Jones Rosa');
+  assert.ok(opcaoPessoa, 'Lista de pessoas do filtro deve ser exibida');
+  opcaoPessoa.checked = true;
+  opcaoPessoa.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await flush(60);
+  assert.ok(requests.some(r => r.pathname === '/qs/dados'
+    && r.search.includes('escopo=pessoas')
+    && r.search.includes('pessoas=Jones+Rosa')));
+
+  escopo.value = 'projeto';
+  escopo.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await flush(60);
+  const selectProjeto = document.getElementById('filtro-qs-projeto');
+  assert.equal(selectProjeto.classList.contains('oculto'), false);
+  selectProjeto.value = 'Equipe Imóveis';
+  selectProjeto.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await flush(60);
+  assert.ok(requests.some(r => r.pathname === '/qs/dados'
+    && r.search.includes('escopo=projeto')
+    && r.search.includes('projeto=Equipe+Im%C3%B3veis')));
+  assert.deepEqual(errors, []);
 });

@@ -14,7 +14,7 @@
 }
 
 .sidebar-header {
-  height: 77px;
+  height: 64px;
   border-bottom: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.88);
   display: flex;

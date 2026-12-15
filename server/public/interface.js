@@ -45,7 +45,9 @@
     terminal: 'M4 17l6-6-6-6M12 19h8',
     diff: 'M5 4h14v16H5zM12 4v16M8 8h1M8 12h1M15 8h1M15 12h1',
     trash: 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7',
-    keyboard: 'M2 6h20v12H2zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M10 14h4M18 14h.01'
+    keyboard: 'M2 6h20v12H2zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M10 14h4M18 14h.01',
+    bell: 'M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0',
+    'clipboard-check': 'M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v0a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2zM9 14l2 2 4-4'
   };
 
   const icon = name =>
@@ -99,11 +101,13 @@
         eyebrow.className = 'eyebrow';
         eyebrow.textContent = route === '/logs'
           ? 'Observabilidade'
-          : path.startsWith('/tarefa/')
-            ? 'Seu trabalho em detalhe'
-            : route === '/minhas-tarefas'
-              ? 'Seu dia de trabalho'
-              : 'Controle de versões';
+          : route === '/qs'
+            ? 'Qualidade de Software'
+            : path.startsWith('/tarefa/')
+              ? 'Seu trabalho em detalhe'
+              : route === '/minhas-tarefas'
+                ? 'Seu dia de trabalho'
+                : 'Controle de versões';
         element.prepend(eyebrow);
       }
     });
@@ -162,6 +166,7 @@
     const items = [
       ['/pendentes', 'Pendentes de merge', 'merge'],
       ['/minhas-tarefas', 'Minhas tarefas', 'tasks'],
+      ['/qs', 'Acompanhamento QS', 'clipboard-check'],
       ['/config', 'Configurações', 'settings'],
       ['/logs', 'Logs do sistema', 'logs']
     ];
@@ -171,7 +176,9 @@
       '<a href="' + url + '" class="nav-button' + (url === route ? ' ativo' : '') + '"' +
       (url === route ? ' aria-current="page"' : '') +
       ' data-tooltip="' + label + '">' +
-      icon(ico) + '<span class="nav-text">' + label + '</span></a>'
+      icon(ico) + '<span class="nav-text">' + label + '</span>' +
+      (url === '/qs' ? '<span class="nav-qs-badge oculto" id="nav-qs-badge"></span>' : '') +
+      '</a>'
     ).join('');
 
     nav.innerHTML =
@@ -203,11 +210,11 @@
         '<div class="nav-links">' +
           '<div class="nav-group">' +
             '<div class="nav-label">Área de trabalho</div>' +
-            links(items.slice(0, 2)) +
+            links(items.slice(0, 3)) +
           '</div>' +
           '<div class="nav-group">' +
             '<div class="nav-label">Gerenciar</div>' +
-            links(items.slice(2)) +
+            links(items.slice(3)) +
           '</div>' +
         '</div>' +
         '<div class="sidebar-footer" title="Sky Redmine Workspace">' +
@@ -317,6 +324,7 @@
 
     prepararView(document, path);
     setupDialogs();
+    iniciarMonitorNotificacoesQs();
   }
 
   function setupDialogs() {
@@ -463,6 +471,7 @@
     const rotasFixas = [
       { titulo: 'Pendentes de merge', subtitulo: 'Visualizar revisões e diff de branches', url: '/pendentes', icone: 'merge' },
       { titulo: 'Minhas tarefas', subtitulo: 'Controle de entregas, horas e timesheet', url: '/minhas-tarefas', icone: 'tasks' },
+      { titulo: 'Acompanhamento QS', subtitulo: 'Tarefas encaminhadas ao QS e notificações de testes', url: '/qs', icone: 'clipboard-check' },
       { titulo: 'Configurações', subtitulo: 'Conexão com Redmine e preferências', url: '/config', icone: 'settings' },
       { titulo: 'Logs do sistema', subtitulo: 'Histórico em tempo real de requisições e SVN', url: '/logs', icone: 'logs' }
     ];
@@ -650,6 +659,308 @@
 
     btnFechar.focus();
   }
+
+  // ================= NOTIFICAÇÕES DO QS (TOPBAR + DESKTOP + SSE) =================
+  let resumoQs = { naoLidas: 0, noQsAgora: 0, emTesteAgora: 0, notificacoes: [], notificacaoNavegador: true };
+  let eventSourceQs = null;
+  let popoverAberto = false;
+
+  function statusPermissaoDesktop() {
+    if (typeof window.Notification !== 'function') return 'unsupported';
+    return window.Notification.permission || 'default';
+  }
+
+  async function solicitarPermissaoDesktop() {
+    if (typeof window.Notification !== 'function') return 'unsupported';
+    if (window.Notification.permission === 'granted') return 'granted';
+    try {
+      const resultado = await window.Notification.requestPermission();
+      atualizarBadgesQs();
+      if (popoverAberto) renderizarPopoverQs();
+      window.dispatchEvent(new CustomEvent('sky-qs-permission', { detail: { permission: resultado } }));
+      return resultado;
+    } catch (_) {
+      return window.Notification.permission || 'denied';
+    }
+  }
+
+  function mostrarNotificacaoSistema(notif) {
+    if (!notif) return;
+    const tipoToast = notif.tipo === 'reprovada' ? 'erro' : 'ok';
+    if (typeof window.notificar === 'function') {
+      window.notificar(`${notif.titulo} — ${notif.mensagem}`, tipoToast);
+    }
+
+    if (resumoQs.notificacaoNavegador === false) return;
+    if (statusPermissaoDesktop() !== 'granted') return;
+
+    const corpo = [notif.mensagem, notif.resumoResultado].filter(Boolean).join('\n');
+    const opcoes = {
+      body: corpo,
+      icon: '/favicon.svg',
+      badge: '/favicon.svg',
+      tag: notif.id || `qs-${notif.qsId || notif.devId || Date.now()}`,
+      renotify: true,
+      data: { url: '/qs', devId: notif.devId, qsId: notif.qsId }
+    };
+
+    if (navigator.serviceWorker?.ready) {
+      navigator.serviceWorker.ready
+        .then(reg => {
+          if (typeof reg.showNotification === 'function') {
+            return reg.showNotification(notif.titulo, opcoes);
+          }
+          throw new Error('sem showNotification');
+        })
+        .catch(() => {
+          try {
+            const n = new window.Notification(notif.titulo, opcoes);
+            n.onclick = () => {
+              window.focus();
+              irParaUrl('/qs');
+              n.close();
+            };
+          } catch (_) {}
+        });
+      return;
+    }
+
+    try {
+      const n = new window.Notification(notif.titulo, opcoes);
+      n.onclick = () => {
+        window.focus();
+        irParaUrl('/qs');
+        n.close();
+      };
+    } catch (_) {}
+  }
+
+  function atualizarBadgesQs() {
+    const badgeTopbar = document.getElementById('qsNotifBadge');
+    const btnTopbar = document.getElementById('qsNotifBtn');
+    const naoLidas = Number(resumoQs.naoLidas) || 0;
+
+    if (badgeTopbar) {
+      badgeTopbar.textContent = naoLidas > 99 ? '99+' : String(naoLidas);
+      badgeTopbar.classList.toggle('oculto', naoLidas <= 0);
+    }
+    if (btnTopbar) {
+      btnTopbar.classList.toggle('tem-nao-lidas', naoLidas > 0);
+      btnTopbar.title = naoLidas > 0
+        ? `${naoLidas} notificação(ões) do QS não lida(s)`
+        : 'Notificações do QS';
+    }
+
+    const navBadge = document.getElementById('nav-qs-badge');
+    if (navBadge) {
+      const noQs = Number(resumoQs.noQsAgora) || 0;
+      if (naoLidas > 0) {
+        navBadge.textContent = String(naoLidas);
+        navBadge.className = 'nav-qs-badge alerta';
+        navBadge.title = `${naoLidas} notificação(ões) não lida(s)`;
+      } else if (noQs > 0) {
+        navBadge.textContent = String(noQs);
+        navBadge.className = 'nav-qs-badge';
+        navBadge.title = `${noQs} tarefa(s) no QS`;
+      } else {
+        navBadge.textContent = '';
+        navBadge.className = 'nav-qs-badge oculto';
+      }
+    }
+  }
+
+  function aplicarResumoQs(dados) {
+    if (!dados || typeof dados !== 'object') return;
+    resumoQs = { ...resumoQs, ...dados };
+    atualizarBadgesQs();
+    if (popoverAberto) renderizarPopoverQs();
+    window.dispatchEvent(new CustomEvent('sky-qs-update', { detail: resumoQs }));
+  }
+
+  async function carregarResumoQs() {
+    try {
+      const resposta = await fetch('/qs/notificacoes');
+      if (!resposta.ok) return;
+      const dados = await resposta.json();
+      aplicarResumoQs(dados);
+    } catch (_) {}
+  }
+
+  async function marcarNotificacaoLida(id) {
+    try {
+      const resposta = await fetch('/qs/notificacoes/ler', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id })
+      });
+      if (resposta.ok) {
+        const dados = await resposta.json();
+        aplicarResumoQs(dados);
+      }
+    } catch (_) {}
+  }
+
+  async function marcarTodasNotificacoesLidas() {
+    try {
+      const resposta = await fetch('/qs/notificacoes/ler', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ todas: true })
+      });
+      if (resposta.ok) {
+        const dados = await resposta.json();
+        aplicarResumoQs(dados);
+      }
+    } catch (_) {}
+  }
+
+  function formatarHoraNotif(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  }
+
+  function fecharPopoverQs() {
+    const existente = document.getElementById('qs-notif-popover');
+    if (existente) existente.remove();
+    popoverAberto = false;
+    document.getElementById('qsNotifBtn')?.setAttribute('aria-expanded', 'false');
+  }
+
+  function renderizarPopoverQs() {
+    const wrapper = document.getElementById('qsNotifWrapper');
+    if (!wrapper) return;
+
+    let popover = document.getElementById('qs-notif-popover');
+    if (!popover) {
+      popover = document.createElement('div');
+      popover.id = 'qs-notif-popover';
+      popover.className = 'qs-notif-popover';
+      popover.setAttribute('role', 'dialog');
+      popover.setAttribute('aria-label', 'Notificações do QS');
+      wrapper.appendChild(popover);
+    }
+
+    const perm = statusPermissaoDesktop();
+    const lista = (resumoQs.notificacoes || []).slice(0, 8);
+    const naoLidas = Number(resumoQs.naoLidas) || 0;
+
+    const bannerPermissao = perm === 'default'
+      ? '<div class="qs-popover-perm">' +
+          '<span>Ative alertas na área de trabalho para ser avisado mesmo com a aba minimizada.</span>' +
+          '<button type="button" class="btn pequeno" id="qs-popover-ativar-perm">Ativar alertas</button>' +
+        '</div>'
+      : '';
+
+    const itensHtml = lista.length > 0
+      ? lista.map(n =>
+          '<div class="qs-popover-item' + (n.lida ? '' : ' nao-lida') + ' tipo-' + esc(n.tipo || 'info') + '" data-notif-id="' + esc(n.id) + '">' +
+            '<div class="qs-popover-item-head">' +
+              '<strong>' + esc(n.titulo) + '</strong>' +
+              '<time>' + esc(formatarHoraNotif(n.criadaEm)) + '</time>' +
+            '</div>' +
+            '<p>' + esc(n.mensagem) + '</p>' +
+            (n.resumoResultado ? '<div class="qs-popover-snippet">' + esc(n.resumoResultado) + '</div>' : '') +
+            '<div class="qs-popover-item-actions">' +
+              (n.urlQs ? '<a href="' + esc(n.urlQs) + '" target="_blank" rel="noopener">Abrir no QS ↗</a>' : '') +
+              (n.devId ? '<a href="/tarefa/' + esc(n.devId) + '" class="qs-popover-link-interno">Ver T#' + esc(n.devId) + '</a>' : '') +
+              (!n.lida ? '<button type="button" class="qs-popover-ler" data-ler-id="' + esc(n.id) + '">Marcar lida</button>' : '') +
+            '</div>' +
+          '</div>'
+        ).join('')
+      : '<div class="qs-popover-vazio">Nenhuma notificação do QS ainda.<br><small>Você será avisado aqui assim que o QS concluir um teste.</small></div>';
+
+    popover.innerHTML =
+      '<div class="qs-popover-header">' +
+        '<div><strong>Notificações do QS</strong>' + (naoLidas > 0 ? '<span class="qs-popover-count">' + naoLidas + ' nova(s)</span>' : '') + '</div>' +
+        (naoLidas > 0 ? '<button type="button" class="qs-popover-mark-all" id="qs-popover-ler-todas">Marcar todas lidas</button>' : '') +
+      '</div>' +
+      bannerPermissao +
+      '<div class="qs-popover-lista">' + itensHtml + '</div>' +
+      '<div class="qs-popover-footer">' +
+        '<a href="/qs" class="qs-popover-ver-tudo" id="qs-popover-abrir-painel">Abrir painel QS →</a>' +
+      '</div>';
+
+    popover.querySelector('#qs-popover-ativar-perm')?.addEventListener('click', () => {
+      solicitarPermissaoDesktop();
+    });
+    popover.querySelector('#qs-popover-ler-todas')?.addEventListener('click', () => {
+      marcarTodasNotificacoesLidas();
+    });
+    popover.querySelector('#qs-popover-abrir-painel')?.addEventListener('click', () => {
+      fecharPopoverQs();
+    });
+    popover.querySelectorAll('.qs-popover-link-interno').forEach(a => {
+      a.addEventListener('click', () => fecharPopoverQs());
+    });
+    popover.querySelectorAll('[data-ler-id]').forEach(btn => {
+      btn.addEventListener('click', () => marcarNotificacaoLida(btn.dataset.lerId));
+    });
+  }
+
+  function iniciarMonitorNotificacoesQs() {
+    const btn = document.getElementById('qsNotifBtn');
+    if (btn) {
+      btn.addEventListener('click', event => {
+        event.stopPropagation();
+        if (popoverAberto) {
+          fecharPopoverQs();
+        } else {
+          popoverAberto = true;
+          btn.setAttribute('aria-expanded', 'true');
+          renderizarPopoverQs();
+        }
+      });
+
+      document.addEventListener('click', event => {
+        if (!popoverAberto) return;
+        const wrapper = document.getElementById('qsNotifWrapper');
+        if (wrapper && !wrapper.contains(event.target)) {
+          fecharPopoverQs();
+        }
+      });
+
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && popoverAberto) {
+          fecharPopoverQs();
+          btn.focus();
+        }
+      });
+    }
+
+    carregarResumoQs();
+
+    if (typeof window.EventSource === 'function' && !eventSourceQs) {
+      try {
+        eventSourceQs = new window.EventSource('/qs/eventos');
+        eventSourceQs.addEventListener('init', event => {
+          try { aplicarResumoQs(JSON.parse(event.data)); } catch (_) {}
+        });
+        eventSourceQs.addEventListener('atualizacao', event => {
+          try { aplicarResumoQs(JSON.parse(event.data)); } catch (_) {}
+        });
+        eventSourceQs.addEventListener('notificacao', event => {
+          try {
+            const notif = JSON.parse(event.data);
+            mostrarNotificacaoSistema(notif);
+            window.dispatchEvent(new CustomEvent('sky-qs-notification', { detail: notif }));
+          } catch (_) {}
+        });
+      } catch (_) {}
+    }
+  }
+
+  window.SkyQS = {
+    obterResumo: () => resumoQs,
+    atualizarResumo: carregarResumoQs,
+    aplicarResumo: aplicarResumoQs,
+    statusPermissao: statusPermissaoDesktop,
+    solicitarPermissao: solicitarPermissaoDesktop,
+    marcarLida: marcarNotificacaoLida,
+    marcarTodasLidas: marcarTodasNotificacoesLidas,
+    notificarSistema: mostrarNotificacaoSistema
+  };
 
   window.SkyUI = {
     icon,

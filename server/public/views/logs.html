@@ -10,6 +10,28 @@
   </div>
 </div>
 
+<div class="page-tabs-bar">
+  <div class="page-tabs" role="tablist" aria-label="Filtrar logs por nível" data-tabs="logs">
+    <button type="button" class="page-tab ativo" role="tab" id="tab-log-todos" data-tab="todos" aria-selected="true" data-icon="logs">
+      <span>Todos</span>
+      <span class="tab-badge" id="badge-log-todos">—</span>
+    </button>
+    <button type="button" class="page-tab" role="tab" id="tab-log-info" data-tab="info" aria-selected="false" data-icon="check">
+      <span>Info</span>
+      <span class="tab-badge" id="badge-log-info">—</span>
+    </button>
+    <button type="button" class="page-tab" role="tab" id="tab-log-warn" data-tab="warn" aria-selected="false" data-icon="clock">
+      <span>Avisos</span>
+      <span class="tab-badge" id="badge-log-warn">—</span>
+    </button>
+    <button type="button" class="page-tab" role="tab" id="tab-log-error" data-tab="error" aria-selected="false" data-icon="shield">
+      <span>Erros</span>
+      <span class="tab-badge" id="badge-log-error">—</span>
+    </button>
+  </div>
+  <span id="logs-status" class="section-meta" role="status">Conectando ao servidor...</span>
+</div>
+
 <section class="card logs-card">
   <div class="logs-toolbar">
     <div class="search-field">
@@ -21,5 +43,5 @@
   </div>
   <div class="terminal-label"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>sky / atividade do servidor</div>
   <pre id="logs" tabindex="0" aria-label="Registros do servidor">Carregando registros...</pre>
-  <div class="table-footer"><span id="logs-status" role="status">Conectando ao servidor...</span><span>SVN · Redmine · API</span></div>
+  <div id="paginacao-logs"></div>
 </section>

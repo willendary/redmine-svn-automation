@@ -3,6 +3,7 @@
 const { lerConfigRedmine } = require('./merge_pendentes');
 
 const STATUS = { NOVA: 1, EM_ANDAMENTO: 2, RESOLVIDA: 3, FECHADA: 5, INTERROMPIDA: 7 };
+const PROJECT_QS_ID = 99;
 const ATIVIDADE_DESENVOLVIMENTO = 11;
 const CF_SKYRMTT_ID = 12;
 
@@ -59,8 +60,51 @@ async function obterIndicador(id) {
     return (dados.indicadores || [])[0] || null;
 }
 
+async function listarIndicadores(parametros = {}, limiteTotal = 100) {
+    const maximo = Math.max(1, Math.min(Number(limiteTotal) || 100, 500));
+    const itens = [];
+
+    for (let offset = 0; itens.length < maximo;) {
+        const loteMax = Math.min(100, maximo - itens.length);
+        const busca = new URLSearchParams();
+        for (const [chave, valor] of Object.entries(parametros)) {
+            if (Array.isArray(valor)) {
+                for (const item of valor) busca.append(chave, String(item));
+            } else if (valor !== undefined && valor !== null) {
+                busca.append(chave, String(valor));
+            }
+        }
+        busca.set('limit', String(loteMax));
+        busca.set('offset', String(offset));
+        const dados = await requisitar(`/indicadores.json?${busca}`);
+        const lote = dados.indicadores || [];
+        itens.push(...lote);
+        offset += lote.length;
+        if (lote.length < loteMax || itens.length >= (dados.total_count || 0)) break;
+    }
+
+    return itens;
+}
+
+async function listarTarefasQsPorAutor(limite = 50) {
+    const maximo = Math.max(1, Math.min(Number(limite) || 50, 100));
+    const busca = new URLSearchParams({
+        project_id: String(PROJECT_QS_ID),
+        author_id: 'me',
+        status_id: '*',
+        sort: 'updated_on:desc',
+        limit: String(maximo)
+    });
+    const dados = await requisitar(`/issues.json?${busca}`);
+    return dados.issues || [];
+}
+
 function obterUsuarioAtual() {
     return requisitar('/users/current.json').then(dados => dados.user);
+}
+
+function listarProjetos() {
+    return requisitar('/projects.json?limit=100&status=active').then(dados => dados.projects || []);
 }
 
 function listarMinhasTarefas() {
@@ -72,11 +116,20 @@ function listarMinhasTarefas() {
 }
 
 function obterIssues(ids) {
-    if (ids.length === 0) return Promise.resolve([]);
-    return listarPaginado('/issues.json', 'issues', {
-        issue_id: ids.join(','),
-        status_id: '*'
-    });
+    const unicos = [...new Set((ids || []).map(id => String(id).replace(/\D/g, '')).filter(Boolean))];
+    if (unicos.length === 0) return Promise.resolve([]);
+    const lotes = [];
+    for (let i = 0; i < unicos.length; i += 80) {
+        lotes.push(unicos.slice(i, i + 80));
+    }
+    return Promise.all(
+        lotes.map(lote =>
+            listarPaginado('/issues.json', 'issues', {
+                issue_id: lote.join(','),
+                status_id: '*'
+            })
+        )
+    ).then(resultados => resultados.flat());
 }
 
 function somarHoras(entradas) {
@@ -516,6 +569,7 @@ async function obterHistoricoSprints(limite = 6, hoje = new Date()) {
 
 module.exports = {
     STATUS,
+    PROJECT_QS_ID,
     ATIVIDADE_DESENVOLVIMENTO,
     dataLocal,
     requisitar,
@@ -524,7 +578,10 @@ module.exports = {
     obterIssue,
     obterRelacoes,
     obterIndicador,
+    listarIndicadores,
+    listarTarefasQsPorAutor,
     obterUsuarioAtual,
+    listarProjetos,
     listarMinhasTarefas,
     obterIssues,
     obterHorasHoje,

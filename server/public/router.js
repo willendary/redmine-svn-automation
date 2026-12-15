@@ -1,7 +1,7 @@
 /* Router SPA para o shell único. Gerencia ciclo de vida mount/unmount das telas sem recarregar a página. */
 (() => {
   'use strict';
-  const ASSET_VERSION = '20261123-1';
+  const ASSET_VERSION = '20261215-1';
   window.SkyPages = window.SkyPages || {};
 
   const viewCache = new Map();
@@ -39,6 +39,16 @@
       bodyClass: 'page-minhas-tarefas',
       shellClass: 'pagina',
       scripts: ['/minhas-tarefas.js']
+    },
+    '/qs': {
+      key: 'qs',
+      nav: '/qs',
+      view: '/views/qs.html',
+      label: 'Acompanhamento QS',
+      title: 'Acompanhamento QS · Sky Redmine',
+      bodyClass: 'page-qs',
+      shellClass: 'pagina pagina-larga',
+      scripts: ['/qs.js']
     },
     '/config': {
       key: 'config',

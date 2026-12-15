@@ -10,6 +10,7 @@ const branches = require('./branches');
 const fluxo = require('./fluxo');
 const redmine = require('./redmine');
 const preferencias = require('./preferencias');
+const qsMonitor = require('./qs_monitor');
 const app = express();
 
 app.use(cors());
@@ -48,6 +49,7 @@ app.post('/clear-logs', (req, res) => {
 const execFileAsync = util.promisify(execFile);
 
 mergePendentes.definirLogger(addLog);
+qsMonitor.definirLogger(addLog);
 
 // Arquivos estáticos (tela de pendentes de merge)
 app.use(express.static(path.join(__dirname, 'public')));
@@ -55,6 +57,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.get('/pendentes', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.get('/minhas-tarefas', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+app.get('/qs', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.get('/tarefa/:id', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.get('/config', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.get('/logs', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
@@ -62,6 +65,7 @@ app.get('/logs', (req, res) => res.sendFile(path.join(__dirname, 'public', 'inde
 // Redireciona URLs legadas (.html) para as rotas limpas da SPA
 app.get('/pendentes.html', (req, res) => res.redirect(302, '/pendentes'));
 app.get('/minhas-tarefas.html', (req, res) => res.redirect(302, '/minhas-tarefas'));
+app.get('/qs.html', (req, res) => res.redirect(302, '/qs'));
 app.get('/config.html', (req, res) => res.redirect(302, '/config'));
 app.get('/logs.html', (req, res) => res.redirect(302, '/logs'));
 
@@ -74,6 +78,8 @@ app.get('/config-redmine', (req, res) => {
 app.post('/config-redmine', async (req, res) => {
     try {
         const usuario = await mergePendentes.salvarConfigRedmine(req.body || {});
+        qsMonitor.limparCache();
+        qsMonitor.reconfigurarAgendador();
         addLog('INFO', `[CONFIG] API key do Redmine validada para ${usuario.login || usuario.name}`);
         res.json({ success: true, usuario: usuario.name || usuario.login || '' });
     } catch (erro) {
@@ -89,6 +95,7 @@ app.get('/preferencias', (req, res) => {
 app.put('/preferencias', (req, res) => {
     try {
         preferencias.salvar(req.body || {});
+        qsMonitor.reconfigurarAgendador();
         addLog('INFO', '[CONFIG] Preferências atualizadas.');
         res.json({ success: true, secoes: preferencias.listarSecoes() });
     } catch (erro) {
@@ -253,12 +260,24 @@ app.get('/tarefa/:id/dados', async (req, res) => {
 
     try {
         const issue = await redmine.obterIssue(id);
-        const [horasHoje, tarefasDoFluxo, branch] = await Promise.all([
+        const [horasHoje, tarefasDoFluxo, branch, indicador] = await Promise.all([
             redmine.obterHorasHoje(id).catch(() => 0),
             fluxo.obterFluxo(id).catch(() => []),
             fluxo.obterBranchDoFluxo(id, issue.fixed_version?.name || '')
-                .catch(erro => ({ encontrada: false, url: null, viaTaskId: null, erro: erro.message }))
+                .catch(erro => ({ encontrada: false, url: null, viaTaskId: null, erro: erro.message })),
+            redmine.obterIndicador(id).catch(() => null)
         ]);
+
+        const qsId = Number(indicador?.id_ultima_tarefa_qs || indicador?.id_tarefa_qs) || null;
+        const qs = qsId ? {
+            id: qsId,
+            status: indicador.status_qs || '',
+            classificacao: qsMonitor.classificarStatusQs(indicador.status_qs),
+            responsavel: indicador.atribuido_para_qs || '',
+            sprint: indicador.sprint_ultima_tarefa_qs || '',
+            etapaAtual: indicador.etapa_atual || '',
+            url: `${config.url}/issues/${qsId}`
+        } : null;
 
         const tarefa = {
             ...mergePendentes.mapearTarefa(issue, config.url),
@@ -271,7 +290,8 @@ app.get('/tarefa/:id/dados', async (req, res) => {
             success: true,
             tarefa,
             fluxo: tarefasDoFluxo.map(item => mergePendentes.mapearTarefa(item, config.url)),
-            branch
+            branch,
+            qs
         });
     } catch (erro) {
         addLog('ERROR', `[TAREFA] Falha ao carregar T#${id}: ${erro.message}`);
@@ -370,6 +390,153 @@ app.get('/minhas-tarefas/sprints', async (req, res) => {
         addLog('ERROR', `[HORAS] Falha ao obter histórico de sprints: ${erro.message}`);
         res.status(500).json({ error: erro.message });
     }
+});
+
+// ================= ACOMPANHAMENTO E NOTIFICAÇÕES DO QS =================
+function filtroQsDaRequisicao(query = {}) {
+    return qsMonitor.normalizarFiltro({
+        escopo: query.escopo,
+        pessoas: query.pessoas,
+        projeto: query.projeto
+    });
+}
+
+app.get('/qs/dados', async (req, res) => {
+    const config = mergePendentes.lerConfigRedmine();
+    if (!config.apiKey) {
+        return res.status(400).json({ error: 'API key do Redmine não configurada. Abra /config.' });
+    }
+
+    let filtro;
+    try {
+        filtro = filtroQsDaRequisicao(req.query);
+    } catch (erro) {
+        return res.status(400).json({ error: erro.message });
+    }
+
+    try {
+        const forcar = req.query.forcar === '1' || req.query.forcar === 'true';
+        const dados = await qsMonitor.verificarAgora({ forcar, filtro });
+        res.json({ success: true, ...dados });
+    } catch (erro) {
+        addLog('ERROR', `[QS] Falha ao carregar acompanhamento do QS: ${erro.message}`);
+        res.status(500).json({ error: erro.message });
+    }
+});
+
+app.post('/qs/verificar', async (req, res) => {
+    const config = mergePendentes.lerConfigRedmine();
+    if (!config.apiKey) {
+        return res.status(400).json({ error: 'API key do Redmine não configurada. Abra /config.' });
+    }
+
+    let filtro;
+    try {
+        filtro = filtroQsDaRequisicao(req.query);
+    } catch (erro) {
+        return res.status(400).json({ error: erro.message });
+    }
+
+    try {
+        const dados = await qsMonitor.verificarAgora({ forcar: true, filtro });
+        addLog('INFO', `[QS] Verificação manual concluída (${dados.noQsAgora} no QS, ${dados.novasNotificacoes.length} nova(s)).`);
+        res.json({ success: true, ...dados });
+    } catch (erro) {
+        addLog('ERROR', `[QS] Falha na verificação manual: ${erro.message}`);
+        res.status(500).json({ error: erro.message });
+    }
+});
+
+app.get('/qs/filtros', async (req, res) => {
+    const config = mergePendentes.lerConfigRedmine();
+    if (!config.apiKey) {
+        return res.status(400).json({ error: 'API key do Redmine não configurada. Abra /config.' });
+    }
+
+    try {
+        const opcoes = await qsMonitor.obterOpcoesFiltro();
+        res.json({ success: true, ...opcoes });
+    } catch (erro) {
+        addLog('ERROR', `[QS] Falha ao carregar opções de filtro: ${erro.message}`);
+        res.status(500).json({ error: erro.message });
+    }
+});
+
+app.get('/qs/notificacoes', (req, res) => {
+    res.json({ success: true, ...qsMonitor.obterResumoNotificacoes() });
+});
+
+app.post('/qs/notificacoes/ler', (req, res) => {
+    const { id = null, todas = false } = req.body || {};
+    const resultado = qsMonitor.marcarNotificacoesComoLidas({ id, todas: Boolean(todas) });
+    res.json({ success: true, ...resultado });
+});
+
+app.delete('/qs/notificacoes', (req, res) => {
+    const id = req.query.id ? String(req.query.id) : null;
+    const resultado = qsMonitor.limparNotificacoes({ id });
+    res.json({ success: true, ...resultado });
+});
+
+app.post('/qs/observar', async (req, res) => {
+    const config = mergePendentes.lerConfigRedmine();
+    if (!config.apiKey) {
+        return res.status(400).json({ error: 'API key do Redmine não configurada. Abra /config.' });
+    }
+
+    try {
+        const dados = await qsMonitor.adicionarObservada(req.body?.taskId);
+        addLog('INFO', `[QS] Tarefa #${String(req.body?.taskId || '').replace(/\D/g, '')} adicionada ao acompanhamento manual.`);
+        res.json({ success: true, ...dados });
+    } catch (erro) {
+        const status = /inválido|Informe um número/i.test(erro.message) ? 400 : 500;
+        addLog('WARN', `[QS] Falha ao adicionar tarefa observada: ${erro.message}`);
+        res.status(status).json({ error: erro.message });
+    }
+});
+
+app.delete('/qs/observar/:id', async (req, res) => {
+    try {
+        const dados = await qsMonitor.removerObservada(req.params.id);
+        addLog('INFO', `[QS] Tarefa #${String(req.params.id || '').replace(/\D/g, '')} removida do acompanhamento manual.`);
+        res.json({ success: true, ...dados });
+    } catch (erro) {
+        const status = /inválido/i.test(erro.message) ? 400 : 500;
+        res.status(status).json({ error: erro.message });
+    }
+});
+
+app.post('/qs/testar-notificacao', (req, res) => {
+    const resultado = qsMonitor.emitirNotificacaoTeste();
+    addLog('INFO', '[QS] Notificação de teste emitida.');
+    res.json({ success: true, ...resultado });
+});
+
+app.get('/qs/eventos', (req, res) => {
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders?.();
+
+    const enviar = (evento, payload) => {
+        if (res.writableEnded) return;
+        res.write(`event: ${evento}\ndata: ${JSON.stringify(payload)}\n\n`);
+    };
+
+    enviar('init', qsMonitor.obterResumoNotificacoes());
+
+    const removerOuvinte = qsMonitor.registrarOuvinte((tipo, payload) => {
+        enviar(tipo, payload);
+    });
+
+    const heartbeat = setInterval(() => {
+        if (!res.writableEnded) res.write(': keepalive\n\n');
+    }, 25000);
+
+    req.on('close', () => {
+        clearInterval(heartbeat);
+        removerOuvinte();
+    });
 });
 
 // Tarefas com revisões no SVN ainda não mescladas no trunk
@@ -837,4 +1004,5 @@ app.post('/open-tortoise', async (req, res) => {
 const PORT = Number(process.env.PORT) || 3000;
 app.listen(PORT, '127.0.0.1', () => {
     addLog('INFO',`🚀 Servidor SVN Otimizado rodando em http://localhost:${PORT}`);
+    qsMonitor.iniciarAgendador({ executarInicial: true });
 });

@@ -1,15 +1,15 @@
 /* Service Worker — Sky Redmine Workspace (PWA com estratégia network-first segura) */
-const CACHE = 'sky-redmine-v3';
+const CACHE = 'sky-redmine-v5';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/favicon.svg',
   '/manifest.json',
-  '/tailwind.css?v=20261127-1',
-  '/interface.css?v=20261127-1',
-  '/comum.js?v=20261127-1',
-  '/interface.js?v=20261127-1',
-  '/router.js?v=20261127-1'
+  '/tailwind.css?v=20261215-1',
+  '/interface.css?v=20261215-1',
+  '/comum.js?v=20261215-1',
+  '/interface.js?v=20261215-1',
+  '/router.js?v=20261215-1'
 ];
 
 const STATIC_EXT_RE = /\.(?:css|js|svg|png|ico|json|html)$/i;
@@ -31,12 +31,34 @@ self.addEventListener('activate', event => {
   );
 });
 
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const destino = (event.notification.data && event.notification.data.url) || '/qs';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clientes => {
+      for (const cliente of clientes) {
+        if (cliente.url && cliente.url.startsWith(self.location.origin)) {
+          if ('focus' in cliente) cliente.focus();
+          if ('navigate' in cliente) {
+            return cliente.navigate(destino).catch(() => {});
+          }
+          return cliente;
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(destino);
+      }
+    })
+  );
+});
+
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Nunca interceptar rotas de API dinâmicas
+  // Nunca interceptar rotas de API dinâmicas ou SSE
+  if (url.pathname === '/qs/eventos') return;
   const ehNavegacao = event.request.mode === 'navigate';
   const ehEstatico = STATIC_EXT_RE.test(url.pathname) || url.pathname === '/';
   if (!ehNavegacao && !ehEstatico) return;

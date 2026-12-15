@@ -147,3 +147,24 @@ html[data-theme="dark"] .diff-file-pane { background: #0d1e30; }
 .diff-mensagem, .diff-carregando { padding: 20px; color: var(--muted); font-size: 13px; }
 .diff-mensagem.sucesso { background: var(--teal-soft); color: #0f685a; }
 .diff-mensagem.erro { background: var(--red-soft); color: #9b1c1c; }
+
+html[data-theme="dark"] .diff-modos { background: #0a1726; }
+html[data-theme="dark"] .diff-modos button.ativo { background: #132a45; color: var(--blue); }
+html[data-theme="dark"] .diff-file-pane-heading { color: #cbd5e1; }
+html[data-theme="dark"] .diff-modal .diff-arquivo { color: #cbd5e1; }
+html[data-theme="dark"] .diff-modal .diff-arquivo:hover { border-color: #2b5078; background: #132a45; }
+html[data-theme="dark"] .diff-modal .diff-arquivo.ativo { border-color: var(--blue); }
+html[data-theme="dark"] .diff-cabecalho-unificado,
+html[data-theme="dark"] .diff-cabecalho-lados { background: #0d1e30; }
+html[data-theme="dark"] .diff-hunk { background: #132a45; color: var(--blue); }
+html[data-theme="dark"] .diff-linha.removida,
+html[data-theme="dark"] .diff-celula.removida { background: rgba(248, 113, 113, 0.14); }
+html[data-theme="dark"] .diff-linha.removida code,
+html[data-theme="dark"] .diff-celula.removida code { color: #fecaca; }
+html[data-theme="dark"] .diff-linha.adicionada,
+html[data-theme="dark"] .diff-celula.adicionada { background: rgba(45, 212, 191, 0.14); }
+html[data-theme="dark"] .diff-linha.adicionada code,
+html[data-theme="dark"] .diff-celula.adicionada code { color: #99f6e4; }
+html[data-theme="dark"] .diff-celula { border-bottom-color: var(--line); }
+html[data-theme="dark"] .diff-mensagem.sucesso { color: #99f6e4; }
+html[data-theme="dark"] .diff-mensagem.erro { color: #fecaca; }
