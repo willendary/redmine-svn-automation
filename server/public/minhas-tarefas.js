@@ -52,17 +52,29 @@
         }
 
         function htmlBadges(tarefa) {
+            const ativaCrono = window.SkyCronometro?.obterEstado?.()?.ativa;
+            const ehAtiva = ativaCrono && Number(ativaCrono.taskId) === Number(tarefa.id);
+            const badgeCrono = ehAtiva
+                ? `<span class="badge badge-crono-linha${ativaCrono.pausado ? ' pausado' : ''}">${ativaCrono.pausado ? '⏸ Pausada' : '● Gravando'}</span>`
+                : '';
             const status = `<span class="badge${tarefa.fechada ? ' fechada' : ''}">${escapar(tarefa.status || 'sem status')}</span>`;
             const versaoTeste = tarefa.versaoTeste ? `<span class="badge versao">teste ${escapar(tarefa.versaoTeste)}</span>` : '';
             const versaoEstavel = tarefa.versaoEstavel ? `<span class="badge versao">estável ${escapar(tarefa.versaoEstavel)}</span>` : '';
-            return `${status}${versaoTeste}${versaoEstavel}`;
+            return `${badgeCrono}${status}${versaoTeste}${versaoEstavel}`;
         }
 
         function htmlLinha(tarefa) {
+            const ativaCrono = window.SkyCronometro?.obterEstado?.()?.ativa;
+            const ehAtiva = ativaCrono && Number(ativaCrono.taskId) === Number(tarefa.id);
             const link = `<a class="task-link" href="/tarefa/${tarefa.id}"><span class="task-number">#${tarefa.id}</span><span class="task-subject">${escapar(tarefa.assunto)}</span></a>`;
+            const btnCrono = ehAtiva
+                ? (ativaCrono.pausado
+                    ? `<button type="button" class="btn pequeno" data-acao="crono-retomar" data-tarefa="${tarefa.id}" aria-label="Retomar cronômetro na tarefa ${tarefa.id}" title="Retomar cronômetro em T#${tarefa.id}">${window.SkyUI.icon('play')}</button>`
+                    : `<button type="button" class="btn pequeno" data-acao="crono-parar" data-tarefa="${tarefa.id}" aria-label="Parar e salvar horas da tarefa ${tarefa.id}" title="Parar e registrar horas de T#${tarefa.id}">${window.SkyUI.icon('stop')}</button>`)
+                : `<button type="button" class="btn secundario pequeno" data-acao="crono-iniciar" data-tarefa="${tarefa.id}" aria-label="Iniciar cronômetro na tarefa ${tarefa.id}" title="Iniciar cronômetro SkyRMTT em T#${tarefa.id}">${window.SkyUI.icon('play')}</button>`;
 
             return `
-                <tr data-tarefa="${tarefa.id}">
+                <tr data-tarefa="${tarefa.id}"${ehAtiva ? ' class="tarefa-crono-ativa"' : ''}>
                     <td>
                         ${link}
                         <div class="meta">${htmlBadges(tarefa)} ${escapar(tarefa.projeto || '')}</div>
@@ -70,6 +82,8 @@
                     <td class="sprint-cell">${escapar(tarefa.sprint || '-')}</td>
                     <td class="num">${formatarHoras(tarefa.horasHoje)}</td>
                     <td><div class="row-actions">
+                        ${btnCrono}
+                        <button type="button" class="btn secundario pequeno" data-acao="lancar-manual" data-tarefa="${tarefa.id}" aria-label="Lançar horas manualmente na tarefa ${tarefa.id}" title="Lançar horas manualmente">${window.SkyUI.icon('clock')}</button>
                         <button type="button" class="btn secundario pequeno" data-acao="gerar-commit" data-tarefa="${tarefa.id}" aria-label="Gerar mensagem de commit da tarefa ${tarefa.id}" title="Gerar mensagem de commit (Padrão Sky)">${window.SkyUI.icon('git-branch')}</button>
                         <button type="button" class="btn secundario pequeno" data-acao="copiar" data-tarefa="${tarefa.id}" aria-label="Copiar título da tarefa ${tarefa.id}" title="Copiar título">${window.SkyUI.icon('copy')}</button>
                     </div></td>
@@ -230,6 +244,127 @@
             });
 
             renderizarTimesheet();
+            renderizarPainelCronometro();
+        }
+
+        function renderizarPainelCronometro() {
+            const card = el('painel-cronometro-skyrmtt');
+            if (!card) return;
+            if (document.activeElement && document.activeElement.id === 'crono-mt-comentario') {
+                return;
+            }
+
+            const est = window.SkyCronometro?.obterEstado?.();
+            if (!est) {
+                card.className = 'card crono-workspace-card';
+                card.innerHTML = '<div class="meta">Sincronizando cronômetro e horários da jornada...</div>';
+                return;
+            }
+
+            const ativa = est.ativa;
+            const j = est.jornada || {};
+            const exp = j.expediente || {};
+            const expedienteTexto = `Manhã ${exp.manhaInicio || '08:30'}–${exp.manhaFim || '12:00'} · Tarde ${exp.tardeInicio || '13:30'}–${exp.tardeFim || '18:00'}`;
+
+            let estadoClasse = '';
+            let pillStatus = `<span class="crono-shift-pill">${escapar(j.turnoAtual?.nome || (j.fase === 'intervalo_almoco' ? 'Intervalo de almoço' : 'Fora do turno'))}</span>`;
+
+            if (ativa && !ativa.pausado) {
+                estadoClasse = 'estado-gravando';
+                pillStatus = '<span class="crono-shift-pill gravando">● Gravando no Redmine (SkyRMTT · CF 12)</span>';
+            } else if (j.emLimboAtivo) {
+                estadoClasse = 'estado-limbo';
+                const dur = window.SkyCronometro.formatarDuracaoLimbo(window.SkyCronometro.segundosLimboAoVivo());
+                pillStatus = `<span class="crono-shift-pill limbo">⚠️ EM LIMBO (<span data-crono-limbo-duracao>${escapar(dur)}</span> sem registrar)</span>`;
+            } else if (ativa && ativa.pausado) {
+                estadoClasse = 'estado-pausado';
+                pillStatus = '<span class="crono-shift-pill pausa">⏸ Cronômetro pausado</span>';
+            }
+
+            card.className = `card crono-workspace-card ${estadoClasse}`.trim();
+
+            if (ativa) {
+                const relogio = window.SkyCronometro.formatarSegundos(window.SkyCronometro.segundosSessaoAoVivo());
+                const opcoesAtiv = (atividadesLancamento && atividadesLancamento.length > 0)
+                    ? atividadesLancamento.map(a =>
+                        `<option value="${a.id}"${Number(a.id) === Number(ativa.atividadeId) ? ' selected' : ''}>${escapar(a.nome)}</option>`
+                    ).join('')
+                    : `<option value="${escapar(ativa.atividadeId || 11)}">Atividade #${escapar(ativa.atividadeId || 11)}</option>`;
+                const autoSaveNota = est.preferencias?.autoSaveMinutos > 0
+                    ? ` · Auto-save a cada ${est.preferencias.autoSaveMinutos} min`
+                    : '';
+
+                card.innerHTML = `
+                    <div class="crono-card-top">
+                        <div class="crono-shift-badges">
+                            ${pillStatus}
+                            <span class="crono-schedule-text">Jornada: ${escapar(expedienteTexto)}</span>
+                        </div>
+                        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                            <a href="/config" class="btn secundario pequeno">⚙️ Ajustar jornada</a>
+                        </div>
+                    </div>
+                    <div class="crono-card-body">
+                        <div class="crono-timer-big" data-crono-relogio>${escapar(relogio)}</div>
+                        <div class="crono-task-info">
+                            <a class="crono-task-title" href="/tarefa/${ativa.taskId}">T#${ativa.taskId} — ${escapar(ativa.assunto)}</a>
+                            <div class="crono-task-sub">
+                                ${escapar([ativa.projeto, ativa.tracker, ativa.sprint].filter(Boolean).join(' · '))}
+                                · Hoje nesta tarefa: <strong>${formatarHoras(ativa.horasHojeTarefaEfetiva || 0)}</strong>${escapar(autoSaveNota)}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="crono-controls-row">
+                        <select id="crono-mt-atividade" aria-label="Atividade do cronômetro">${opcoesAtiv}</select>
+                        <input type="text" id="crono-mt-comentario" aria-label="Comentário do cronômetro" placeholder="Comentário para o Redmine (opcional)..." value="${escapar(ativa.comentario || '')}">
+                        ${ativa.pausado
+                            ? '<button type="button" class="btn pequeno" data-acao-painel-crono="retomar">▶ Retomar</button>'
+                            : '<button type="button" class="btn secundario pequeno" data-acao-painel-crono="pausar">⏸ Pausar</button>'}
+                        <button type="button" class="btn secundario pequeno" data-acao-painel-crono="salvar-agora" title="Acumular horas parciais agora no Redmine mantendo o cronômetro ativo">💾 Salvar parcial</button>
+                        <button type="button" class="btn pequeno" data-acao-painel-crono="parar">⏹ Parar e registrar</button>
+                        <button type="button" class="btn secundario pequeno" data-acao-painel-crono="trocar">🔄 Trocar</button>
+                    </div>
+                `;
+                return;
+            }
+
+            const ultima = est.ultimaTarefa;
+            const segLimbo = window.SkyCronometro.segundosLimboAoVivo();
+            const durLimbo = window.SkyCronometro.formatarDuracaoLimbo(segLimbo);
+
+            card.innerHTML = `
+                <div class="crono-card-top">
+                    <div class="crono-shift-badges">
+                        ${pillStatus}
+                        <span class="crono-schedule-text">Jornada: ${escapar(expedienteTexto)}</span>
+                    </div>
+                    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                        <button type="button" class="btn secundario pequeno" data-acao-painel-crono="testar-alerta" title="Simular notificação de Limbo no Windows">🔔 Testar alerta</button>
+                        <a href="/config" class="btn secundario pequeno">⚙️ Ajustar jornada</a>
+                    </div>
+                </div>
+                <div class="crono-card-body">
+                    <div class="crono-task-info">
+                        <strong style="font-size:14.5px;color:var(--ink)">
+                            ${j.emLimboAtivo
+                                ? 'Nenhuma tarefa ativa! Inicie o cronômetro abaixo para sair do Limbo.'
+                                : 'Cronômetro pronto para registrar horas (compatível com SkyRMTT).'}
+                        </strong>
+                        <div class="crono-task-sub">
+                            ${ultima?.taskId
+                                ? `Última tarefa registrada: T#${ultima.taskId} — ${escapar(ultima.assunto || '')}`
+                                : 'Clique em ▶ em qualquer tarefa da lista abaixo ou use o seletor rápido.'}
+                        </div>
+                    </div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap">
+                        ${ultima?.taskId ? `<button type="button" class="btn pequeno" data-acao-painel-crono="iniciar-ultima" data-task-id="${ultima.taskId}">▶ Iniciar T#${ultima.taskId}</button>` : ''}
+                        ${(ultima?.taskId && j.emLimbo && segLimbo >= 60)
+                            ? `<button type="button" class="btn pequeno btn-limbo-recuperar" data-acao-painel-crono="iniciar-ultima-recuperando" data-task-id="${ultima.taskId}">⏪ Iniciar T#${ultima.taskId} (+${escapar(durLimbo)})</button>`
+                            : ''}
+                        <button type="button" class="btn ${ultima?.taskId ? 'secundario ' : ''}pequeno" data-acao-painel-crono="escolher">📋 Escolher tarefa...</button>
+                    </div>
+                </div>
+            `;
         }
 
         function renderizarTimesheet() {
@@ -884,6 +1019,75 @@
 
             if (botao.dataset.acao === 'copiar') copiar(tarefa);
             else if (botao.dataset.acao === 'gerar-commit') abrirGeradorCommit(tarefa);
+            else if (botao.dataset.acao === 'lancar-manual') {
+                abrirModalLancamento(new Date().toLocaleDateString('en-CA'), null, null, tarefa.id);
+            } else if (botao.dataset.acao === 'crono-iniciar') {
+                window.SkyCronometro?.iniciar(tarefa.id);
+            } else if (botao.dataset.acao === 'crono-retomar') {
+                window.SkyCronometro?.retomar();
+            } else if (botao.dataset.acao === 'crono-parar') {
+                window.SkyCronometro?.parar().then(() => {
+                    carregar().catch(() => {});
+                    carregarHeatmap();
+                    carregarHistoricoSprints();
+                }).catch(() => {});
+            }
+        }, { signal });
+
+        el('painel-cronometro-skyrmtt')?.addEventListener('change', evento => {
+            if (evento.target.id === 'crono-mt-atividade') {
+                window.SkyCronometro?.atualizarSessao({ atividadeId: Number(evento.target.value) });
+            } else if (evento.target.id === 'crono-mt-comentario') {
+                window.SkyCronometro?.atualizarSessao({ comentario: evento.target.value });
+            }
+        }, { signal });
+
+        el('painel-cronometro-skyrmtt')?.addEventListener('keydown', evento => {
+            if (evento.target.id === 'crono-mt-comentario' && evento.key === 'Enter') {
+                evento.preventDefault();
+                evento.target.blur();
+                window.SkyCronometro?.atualizarSessao({ comentario: evento.target.value })
+                    .then(() => mostrarToast('Comentário do cronômetro atualizado.'))
+                    .catch(() => {});
+            }
+        }, { signal });
+
+        el('painel-cronometro-skyrmtt')?.addEventListener('click', evento => {
+            const btn = evento.target.closest('[data-acao-painel-crono]');
+            if (!btn) return;
+            const acao = btn.dataset.acaoPainelCrono;
+            const comentarioAtual = el('crono-mt-comentario')?.value;
+
+            if (acao === 'pausar') {
+                window.SkyCronometro?.pausar();
+            } else if (acao === 'retomar') {
+                window.SkyCronometro?.retomar();
+            } else if (acao === 'salvar-agora') {
+                window.SkyCronometro?.salvarAgora({ comentario: comentarioAtual }).then(() => {
+                    carregar().catch(() => {});
+                }).catch(() => {});
+            } else if (acao === 'parar') {
+                window.SkyCronometro?.parar({ comentario: comentarioAtual }).then(() => {
+                    carregar().catch(() => {});
+                    carregarHeatmap();
+                    carregarHistoricoSprints();
+                }).catch(() => {});
+            } else if (acao === 'trocar' || acao === 'escolher') {
+                window.SkyCronometro?.abrirSeletor();
+            } else if (acao === 'iniciar-ultima') {
+                const id = Number(btn.dataset.taskId);
+                if (id) window.SkyCronometro?.iniciar(id, { recuperarLimbo: false });
+            } else if (acao === 'iniciar-ultima-recuperando') {
+                const id = Number(btn.dataset.taskId);
+                if (id) window.SkyCronometro?.iniciar(id, { recuperarLimbo: true });
+            } else if (acao === 'testar-alerta') {
+                window.SkyCronometro?.testarAlerta();
+            }
+        }, { signal });
+
+        window.addEventListener('sky-crono-update', () => {
+            if (signal.aborted) return;
+            renderizar();
         }, { signal });
 
         el('dias')?.addEventListener('click', evento => {

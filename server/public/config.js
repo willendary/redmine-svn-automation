@@ -30,12 +30,32 @@
                 return;
             }
 
-            alvo.innerHTML = secoes.map(secao => `
+            alvo.innerHTML = secoes.map(secao => {
+                const perm = window.SkyQS?.statusPermissao?.() || 'default';
+                const barraTesteJornada = secao.id === 'jornadaHoras' ? `
+                    <div class="config-jornada-testbar">
+                        <div>
+                            <strong>Diagnóstico de alertas no Windows:</strong>
+                            <span>${perm === 'granted'
+                                ? '✓ Notificações da área de trabalho autorizadas no Windows.'
+                                : (perm === 'denied'
+                                    ? '⚠️ Permissão bloqueada no navegador (libere no ícone de cadeado da barra de endereço).'
+                                    : 'Clique em "Permitir no Windows" para habilitar alertas mesmo com o navegador minimizado.')}</span>
+                        </div>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap">
+                            ${perm === 'default' ? '<button type="button" class="btn secundario pequeno" id="btn-cfg-ativar-perm-win">🔔 Permitir no Windows</button>' : ''}
+                            <button type="button" class="btn pequeno" id="btn-cfg-testar-limbo">⚡ Testar alerta de Limbo</button>
+                        </div>
+                    </div>
+                ` : '';
+
+                return `
                 <section class="config-grupo" aria-labelledby="grupo-${escapar(secao.id)}">
                     <div class="config-grupo-header">
                         <h3 id="grupo-${escapar(secao.id)}">${escapar(secao.titulo)}</h3>
                         <p>${escapar(secao.descricao || '')}</p>
                     </div>
+                    ${barraTesteJornada}
                     ${(secao.configuracoes || []).map(item => `
                         <label class="config-item">
                             <span class="config-item-copy">
@@ -48,6 +68,8 @@
                                         <option value="${escapar(opcao.valor)}" ${String(opcao.valor) === String(item.valor) ? 'selected' : ''}>${escapar(opcao.rotulo)}</option>
                                     `).join('')}
                                 </select>
+                            ` : item.tipo === 'time' ? `
+                                <input type="time" class="config-time-input" data-preferencia="${escapar(item.id)}" data-preferencia-tipo="time" aria-label="${escapar(item.titulo)}" value="${escapar(item.valor || '')}">
                             ` : `
                                 <span class="config-switch">
                                     <input type="checkbox" data-preferencia="${escapar(item.id)}" aria-label="${escapar(item.titulo)}" ${item.valor ? 'checked' : ''}>
@@ -57,11 +79,27 @@
                         </label>
                     `).join('')}
                 </section>
-            `).join('');
+            `;
+            }).join('');
 
             alvo.querySelectorAll('[data-preferencia]').forEach(controle => {
                 controle.addEventListener('change', marcarPreferenciasAlteradas, { signal });
+                if (controle.type === 'time') {
+                    controle.addEventListener('input', marcarPreferenciasAlteradas, { signal });
+                }
             });
+
+            el('btn-cfg-ativar-perm-win')?.addEventListener('click', async () => {
+                const res = await window.SkyQS?.solicitarPermissao?.();
+                if (!signal.aborted) {
+                    renderizarSecoes(secoes);
+                    if (res === 'granted') mostrarToast('Notificações do Windows ativadas.');
+                }
+            }, { signal });
+
+            el('btn-cfg-testar-limbo')?.addEventListener('click', () => {
+                window.SkyCronometro?.testarAlerta?.();
+            }, { signal });
         }
 
         function marcarPreferenciasAlteradas() {
@@ -92,6 +130,9 @@
                                 controle.dataset.preferenciaTipo === 'number' ? Number(controle.value) : controle.value
                             ];
                         }
+                        if (controle.dataset.preferenciaTipo === 'time' || controle.type === 'time') {
+                            return [controle.dataset.preferencia, controle.value];
+                        }
                         return [controle.dataset.preferencia, controle.checked];
                     })
             );
@@ -114,6 +155,7 @@
                 status.className = 'config-save-status sucesso';
                 status.textContent = 'Todas as preferências foram salvas.';
                 mostrarToast('Preferências salvas.');
+                window.SkyCronometro?.atualizarEstado?.();
             } catch (erro) {
                 if (erro.name === 'AbortError' || signal.aborted) return;
                 status.className = 'config-save-status erro';

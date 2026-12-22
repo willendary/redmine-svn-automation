@@ -11,6 +11,7 @@ const fluxo = require('./fluxo');
 const redmine = require('./redmine');
 const preferencias = require('./preferencias');
 const qsMonitor = require('./qs_monitor');
+const cronometro = require('./cronometro');
 const app = express();
 
 app.use(cors());
@@ -50,6 +51,7 @@ const execFileAsync = util.promisify(execFile);
 
 mergePendentes.definirLogger(addLog);
 qsMonitor.definirLogger(addLog);
+cronometro.definirLogger(addLog);
 
 // Arquivos estáticos (tela de pendentes de merge)
 app.use(express.static(path.join(__dirname, 'public')));
@@ -80,6 +82,7 @@ app.post('/config-redmine', async (req, res) => {
         const usuario = await mergePendentes.salvarConfigRedmine(req.body || {});
         qsMonitor.limparCache();
         qsMonitor.reconfigurarAgendador();
+        cronometro.reconfigurarAgendador();
         addLog('INFO', `[CONFIG] API key do Redmine validada para ${usuario.login || usuario.name}`);
         res.json({ success: true, usuario: usuario.name || usuario.login || '' });
     } catch (erro) {
@@ -96,6 +99,7 @@ app.put('/preferencias', (req, res) => {
     try {
         preferencias.salvar(req.body || {});
         qsMonitor.reconfigurarAgendador();
+        cronometro.reconfigurarAgendador();
         addLog('INFO', '[CONFIG] Preferências atualizadas.');
         res.json({ success: true, secoes: preferencias.listarSecoes() });
     } catch (erro) {
@@ -526,6 +530,123 @@ app.get('/qs/eventos', (req, res) => {
     enviar('init', qsMonitor.obterResumoNotificacoes());
 
     const removerOuvinte = qsMonitor.registrarOuvinte((tipo, payload) => {
+        enviar(tipo, payload);
+    });
+
+    const heartbeat = setInterval(() => {
+        if (!res.writableEnded) res.write(': keepalive\n\n');
+    }, 25000);
+
+    req.on('close', () => {
+        clearInterval(heartbeat);
+        removerOuvinte();
+    });
+});
+
+// ================= CRONÔMETRO SKYRMTT, JORNADA E DETECTOR DE LIMBO =================
+app.get('/cronometro/estado', (req, res) => {
+    res.json({ success: true, ...cronometro.obterEstado() });
+});
+
+app.post('/cronometro/iniciar', async (req, res) => {
+    try {
+        const dados = await cronometro.iniciar(req.body || {});
+        res.json({ success: true, ...dados });
+    } catch (erro) {
+        const status = /inválido|Informe|não configurada/i.test(erro.message) ? 400 : 500;
+        addLog('WARN', `[CRONÔMETRO] Falha ao iniciar: ${erro.message}`);
+        res.status(status).json({ error: erro.message });
+    }
+});
+
+app.post('/cronometro/pausar', async (req, res) => {
+    try {
+        const dados = await cronometro.pausar();
+        res.json({ success: true, ...dados });
+    } catch (erro) {
+        res.status(400).json({ error: erro.message });
+    }
+});
+
+app.post('/cronometro/retomar', async (req, res) => {
+    try {
+        let dados = await cronometro.retomar(req.body || {});
+        if (!dados) {
+            const atual = cronometro.obterEstado();
+            if (!atual.ultimaTarefa?.taskId) {
+                return res.status(400).json({ error: 'Nenhuma tarefa recente para retomar.' });
+            }
+            dados = await cronometro.iniciar({
+                taskId: atual.ultimaTarefa.taskId,
+                atividadeId: atual.ultimaTarefa.atividadeId || null,
+                recuperarLimbo: Boolean(req.body?.recuperarLimbo)
+            });
+        }
+        res.json({ success: true, ...dados });
+    } catch (erro) {
+        res.status(400).json({ error: erro.message });
+    }
+});
+
+app.post('/cronometro/sessao', async (req, res) => {
+    try {
+        const dados = await cronometro.atualizarSessao(req.body || {});
+        res.json({ success: true, ...dados });
+    } catch (erro) {
+        res.status(400).json({ error: erro.message });
+    }
+});
+
+app.post('/cronometro/salvar-agora', async (req, res) => {
+    try {
+        const dados = await cronometro.salvarAgora(req.body || {});
+        res.json({ success: true, ...dados });
+    } catch (erro) {
+        addLog('ERROR', `[CRONÔMETRO] Falha ao salvar parcial: ${erro.message}`);
+        res.status(500).json({ error: erro.message });
+    }
+});
+
+app.post('/cronometro/parar', async (req, res) => {
+    try {
+        const dados = await cronometro.parar(req.body || {});
+        res.json({ success: true, ...dados });
+    } catch (erro) {
+        const status = /Nenhuma tarefa ativa/i.test(erro.message) ? 400 : 500;
+        addLog('ERROR', `[CRONÔMETRO] Falha ao parar: ${erro.message}`);
+        res.status(status).json({ error: erro.message });
+    }
+});
+
+app.post('/cronometro/silenciar', async (req, res) => {
+    try {
+        const dados = await cronometro.silenciarLimbo(req.body || {});
+        res.json({ success: true, ...dados });
+    } catch (erro) {
+        res.status(400).json({ error: erro.message });
+    }
+});
+
+app.post('/cronometro/testar-alerta', (req, res) => {
+    const resultado = cronometro.emitirAlertaTeste();
+    addLog('INFO', '[CRONÔMETRO] Alerta de teste de Limbo emitido.');
+    res.json({ success: true, ...resultado });
+});
+
+app.get('/cronometro/eventos', (req, res) => {
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders?.();
+
+    const enviar = (evento, payload) => {
+        if (res.writableEnded) return;
+        res.write(`event: ${evento}\ndata: ${JSON.stringify(payload)}\n\n`);
+    };
+
+    enviar('init', cronometro.obterEstado());
+
+    const removerOuvinte = cronometro.registrarOuvinte((tipo, payload) => {
         enviar(tipo, payload);
     });
 
@@ -1005,4 +1126,5 @@ const PORT = Number(process.env.PORT) || 3000;
 app.listen(PORT, '127.0.0.1', () => {
     addLog('INFO',`🚀 Servidor SVN Otimizado rodando em http://localhost:${PORT}`);
     qsMonitor.iniciarAgendador({ executarInicial: true });
+    cronometro.iniciarAgendador({ executarInicial: true });
 });

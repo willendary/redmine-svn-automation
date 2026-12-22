@@ -1,15 +1,15 @@
 /* Service Worker — Sky Redmine Workspace (PWA com estratégia network-first segura) */
-const CACHE = 'sky-redmine-v5';
+const CACHE = 'sky-redmine-v6';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/favicon.svg',
   '/manifest.json',
-  '/tailwind.css?v=20261215-1',
-  '/interface.css?v=20261215-1',
-  '/comum.js?v=20261215-1',
-  '/interface.js?v=20261215-1',
-  '/router.js?v=20261215-1'
+  '/tailwind.css?v=20261222-1',
+  '/interface.css?v=20261222-1',
+  '/comum.js?v=20261222-1',
+  '/interface.js?v=20261222-1',
+  '/router.js?v=20261222-1'
 ];
 
 const STATIC_EXT_RE = /\.(?:css|js|svg|png|ico|json|html)$/i;
@@ -33,7 +33,7 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('notificationclick', event => {
   event.notification.close();
-  const destino = (event.notification.data && event.notification.data.url) || '/qs';
+  const destino = (event.notification.data && event.notification.data.url) || '/minhas-tarefas';
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clientes => {
       for (const cliente of clientes) {
@@ -58,7 +58,7 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin) return;
 
   // Nunca interceptar rotas de API dinâmicas ou SSE
-  if (url.pathname === '/qs/eventos') return;
+  if (url.pathname === '/qs/eventos' || url.pathname === '/cronometro/eventos') return;
   const ehNavegacao = event.request.mode === 'navigate';
   const ehEstatico = STATIC_EXT_RE.test(url.pathname) || url.pathname === '/';
   if (!ehNavegacao && !ehEstatico) return;

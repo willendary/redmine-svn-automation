@@ -1,7 +1,7 @@
 /* Router SPA para o shell único. Gerencia ciclo de vida mount/unmount das telas sem recarregar a página. */
 (() => {
   'use strict';
-  const ASSET_VERSION = '20261215-1';
+  const ASSET_VERSION = '20261222-1';
   window.SkyPages = window.SkyPages || {};
 
   const viewCache = new Map();

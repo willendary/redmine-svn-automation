@@ -147,10 +147,66 @@
             });
         }
 
+        function renderizarCronometroTarefa() {
+            const barra = el('tarefa-crono-bar');
+            const tarefa = tarefaAtual();
+            if (!barra || !tarefa) return;
+            if (document.activeElement && document.activeElement.id === 'crono-trf-comentario') return;
+
+            const est = window.SkyCronometro?.obterEstado?.();
+            const ativa = est?.ativa;
+            const ehEsta = ativa && Number(ativa.taskId) === Number(taskId);
+            const j = est?.jornada || {};
+
+            if (ehEsta) {
+                const relogio = window.SkyCronometro.formatarSegundos(window.SkyCronometro.segundosSessaoAoVivo());
+                barra.innerHTML = `
+                    <div class="tarefa-crono-card ativa">
+                        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+                            <span class="crono-dot ${ativa.pausado ? 'pausado' : 'gravando'}"></span>
+                            <strong style="font-family:ui-monospace,Consolas,monospace;font-size:20px" data-crono-relogio>${escapar(relogio)}</strong>
+                            <span class="meta">${ativa.pausado ? 'Cronômetro pausado nesta tarefa' : 'Gravando horas no Redmine (CF 12 = SkyRMTT)'}</span>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:1;justify-content:flex-end">
+                            <input type="text" id="crono-trf-comentario" placeholder="Comentário do lançamento..." value="${escapar(ativa.comentario || '')}" style="min-width:200px;max-width:300px;min-height:34px;font-size:12.5px">
+                            ${ativa.pausado
+                                ? '<button type="button" class="btn pequeno" data-trf-crono="retomar">▶ Retomar</button>'
+                                : '<button type="button" class="btn secundario pequeno" data-trf-crono="pausar">⏸ Pausar</button>'}
+                            <button type="button" class="btn secundario pequeno" data-trf-crono="salvar">💾 Salvar parcial</button>
+                            <button type="button" class="btn pequeno" data-trf-crono="parar">⏹ Parar e registrar</button>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            const segLimbo = window.SkyCronometro?.segundosLimboAoVivo?.() || 0;
+            const durLimbo = window.SkyCronometro?.formatarDuracaoLimbo?.(segLimbo) || '';
+            const textoBotao = ativa
+                ? `🔄 Trocar cronômetro (de T#${ativa.taskId} para T#${tarefa.id})`
+                : `▶ Iniciar cronômetro em T#${tarefa.id}`;
+
+            barra.innerHTML = `
+                <div class="tarefa-crono-card">
+                    <div>
+                        <strong style="font-size:13.5px;color:var(--ink)">Registro de horas (SkyRMTT)</strong>
+                        <div class="meta">Hoje nesta tarefa: <strong>${formatarHoras(tarefa.horasHoje)}</strong> · Total gasto: ${formatarHoras(tarefa.horasGastas)}</div>
+                    </div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap">
+                        <button type="button" class="btn pequeno" data-trf-crono="iniciar">${escapar(textoBotao)}</button>
+                        ${(!ativa && j.emLimbo && segLimbo >= 60)
+                            ? `<button type="button" class="btn pequeno btn-limbo-recuperar" data-trf-crono="iniciar-recuperando">⏪ Iniciar (+${escapar(durLimbo)} do limbo)</button>`
+                            : ''}
+                    </div>
+                </div>
+            `;
+        }
+
         function renderizar() {
             if (signal.aborted) return;
             el('aviso').innerHTML = '';
             renderizarCabecalho();
+            renderizarCronometroTarefa();
             renderizarBranch();
             renderizarFluxo();
         }
@@ -405,6 +461,37 @@
             carregar().catch(erro => {
                 if (erro.name !== 'AbortError') mostrarToast(erro.message, 'erro');
             });
+        }, { signal });
+
+        el('tarefa-crono-bar')?.addEventListener('change', evento => {
+            if (evento.target.id === 'crono-trf-comentario') {
+                window.SkyCronometro?.atualizarSessao({ comentario: evento.target.value });
+            }
+        }, { signal });
+
+        el('tarefa-crono-bar')?.addEventListener('click', evento => {
+            const btn = evento.target.closest('[data-trf-crono]');
+            if (!btn) return;
+            const acao = btn.dataset.trfCrono;
+            const comentario = el('crono-trf-comentario')?.value;
+
+            if (acao === 'iniciar') {
+                window.SkyCronometro?.iniciar(Number(taskId), { recuperarLimbo: false });
+            } else if (acao === 'iniciar-recuperando') {
+                window.SkyCronometro?.iniciar(Number(taskId), { recuperarLimbo: true });
+            } else if (acao === 'pausar') {
+                window.SkyCronometro?.pausar();
+            } else if (acao === 'retomar') {
+                window.SkyCronometro?.retomar();
+            } else if (acao === 'salvar') {
+                window.SkyCronometro?.salvarAgora({ comentario }).then(() => carregar().catch(() => {})).catch(() => {});
+            } else if (acao === 'parar') {
+                window.SkyCronometro?.parar({ comentario }).then(() => carregar().catch(() => {})).catch(() => {});
+            }
+        }, { signal });
+
+        window.addEventListener('sky-crono-update', () => {
+            if (!signal.aborted) renderizarCronometroTarefa();
         }, { signal });
 
         carregar().catch(erro => {

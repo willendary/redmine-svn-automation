@@ -158,3 +158,141 @@ test('obterHistoricoSprints soma horas das sprints atuais e anteriores ignorando
     assert.equal(sprints[2].totalHoras, 13.5);
     assert.equal(sprints[2].diasComRegistro, 2);
 });
+
+test('resolverAtividadePorTracker identifica atividade igual ao SkyRMTT sem confundir Retorno de Teste', () => {
+    const atividades = [
+        { id: 8, nome: 'Planejamento', padrao: false },
+        { id: 9, nome: 'Suporte', padrao: false },
+        { id: 11, nome: 'Desenvolvimento', padrao: true },
+        { id: 14, nome: 'Testes', padrao: false }
+    ];
+
+    assert.equal(redmine.resolverAtividadePorTracker('Suporte', atividades), 9);
+    assert.equal(redmine.resolverAtividadePorTracker('Teste', atividades), 14);
+    assert.equal(redmine.resolverAtividadePorTracker('Defeito - Retorno de Teste', atividades), 11);
+    assert.equal(redmine.resolverAtividadePorTracker('Funcionalidade', atividades), 11);
+    assert.equal(redmine.resolverAtividadePorTracker('Planejamento', atividades), 8);
+    assert.equal(redmine.resolverAtividadePorTracker('Funcionalidade', atividades, 9), 9);
+});
+
+test('calcularPercentualConcluidoSkyRMTT reproduz arredondamento em dezenas do Delphi', () => {
+    assert.equal(redmine.calcularPercentualConcluidoSkyRMTT(0, 3), null);
+    assert.equal(redmine.calcularPercentualConcluidoSkyRMTT(10, 0.5), 0); // 5% <= 10 -> 0
+    assert.equal(redmine.calcularPercentualConcluidoSkyRMTT(10, 2.4), 20); // 24% -> 20
+    assert.equal(redmine.calcularPercentualConcluidoSkyRMTT(10, 2.6), 30); // 26% -> 30
+    assert.equal(redmine.calcularPercentualConcluidoSkyRMTT(8, 12), 100);
+});
+
+test('acumularTempoSkyRMTT acumula na mesma entrada diária com CF 12=1 e preserva comentário', async t => {
+    const fetchOriginal = global.fetch;
+    const chamadas = [];
+    let entradasExistentes = [];
+
+    global.fetch = async (url, opcoes = {}) => {
+        const u = String(url);
+        chamadas.push({ url: u, method: opcoes.method || 'GET', body: opcoes.body ? JSON.parse(opcoes.body) : null });
+
+        if (u.includes('/enumerations/time_entry_activities.json')) {
+            return new Response(JSON.stringify({
+                time_entry_activities: [{ id: 11, name: 'Desenvolvimento', is_default: true }]
+            }), { status: 200 });
+        }
+        if (u.includes('/time_entries.json') && (!opcoes.method || opcoes.method === 'GET')) {
+            return new Response(JSON.stringify({
+                time_entries: entradasExistentes,
+                total_count: entradasExistentes.length
+            }), { status: 200 });
+        }
+        if (u.includes('/time_entries.json') && opcoes.method === 'POST') {
+            return new Response(JSON.stringify({ time_entry: { id: 5001 } }), { status: 201 });
+        }
+        if (u.includes('/time_entries/5001.json') && opcoes.method === 'PUT') {
+            return new Response(null, { status: 204 });
+        }
+        throw new Error('URL inesperada: ' + u);
+    };
+    t.after(() => { global.fetch = fetchOriginal; });
+
+    // 1) Primeira gravação do dia cria POST com CF 12 = "1"
+    const r1 = await redmine.acumularTempoSkyRMTT({
+        taskId: 93555,
+        horas: 0.5,
+        comentario: 'Implementação inicial',
+        tracker: 'Defeito',
+        data: '2026-12-22'
+    });
+    assert.equal(r1.modo, 'novo');
+    assert.equal(r1.entryId, 5001);
+    const post = chamadas.find(c => c.method === 'POST');
+    assert.deepEqual(post.body.time_entry.custom_fields, [{ id: 12, value: '1' }]);
+
+    // 2) Auto-save subsequente (sem comentário) acumula via PUT na entrada 5001 preservando o comentário
+    entradasExistentes = [{
+        id: 5001,
+        hours: 0.5,
+        comments: 'Implementação inicial',
+        spent_on: '2026-12-22',
+        activity: { id: 11, name: 'Desenvolvimento' },
+        custom_fields: [{ id: 12, name: 'SkyRMTT', value: '1' }]
+    }];
+
+    const r2 = await redmine.acumularTempoSkyRMTT({
+        taskId: 93555,
+        horas: 0.25,
+        comentario: '',
+        tracker: 'Defeito',
+        data: '2026-12-22'
+    });
+    assert.equal(r2.modo, 'acumulado');
+    assert.equal(r2.horasAcumuladasEntrada, 0.75);
+    const put = chamadas.find(c => c.method === 'PUT');
+    assert.equal(put.body.time_entry.hours, 0.75);
+    assert.equal(put.body.time_entry.comments, 'Implementação inicial');
+    assert.deepEqual(put.body.time_entry.custom_fields, [{ id: 12, value: '1' }]);
+});
+
+test('sincronizarInicioTarefaSkyRMTT marca Em andamento, preenche start_date e interrompe apenas mesma categoria', async t => {
+    const fetchOriginal = global.fetch;
+    const puts = [];
+
+    global.fetch = async (url, opcoes = {}) => {
+        const u = String(url);
+        if (opcoes.method === 'PUT') {
+            puts.push({ url: u, body: JSON.parse(opcoes.body) });
+            return new Response(null, { status: 204 });
+        }
+        if (u.includes('/issues/93555.json')) {
+            return new Response(JSON.stringify({
+                issue: {
+                    id: 93555,
+                    tracker: { id: 1, name: 'Defeito' },
+                    status: { id: 1, name: 'Nova', is_closed: false },
+                    assigned_to: { id: 130, name: 'Willian' },
+                    start_date: null
+                }
+            }), { status: 200 });
+        }
+        if (u.includes('/issues.json')) {
+            return new Response(JSON.stringify({
+                issues: [
+                    { id: 91111, tracker: { id: 2, name: 'Funcionalidade' }, status: { id: 2, name: 'Em andamento' } },
+                    { id: 92222, tracker: { id: 9, name: 'Planejamento' }, status: { id: 2, name: 'Em andamento' } }
+                ],
+                total_count: 2
+            }), { status: 200 });
+        }
+        if (u.includes('/users/current.json')) {
+            return new Response(JSON.stringify({ user: { id: 130, login: 'willian' } }), { status: 200 });
+        }
+        throw new Error('URL inesperada: ' + u);
+    };
+    t.after(() => { global.fetch = fetchOriginal; });
+
+    const sync = await redmine.sincronizarInicioTarefaSkyRMTT(93555, { hoje: '2026-12-22' });
+    assert.deepEqual(sync.interrompidas, [91111]);
+    assert.equal(sync.atualizada, true);
+    assert.deepEqual(sync.campos, { status_id: 2, start_date: '2026-12-22' });
+    assert.equal(puts.length, 2);
+    assert.deepEqual(puts[0].body, { issue: { status_id: 7 } }); // Interrompeu 91111, preservou Planejamento 92222
+    assert.deepEqual(puts[1].body, { issue: { status_id: 2, start_date: '2026-12-22' } });
+});

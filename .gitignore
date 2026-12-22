@@ -22,3 +22,4 @@ server/config.json
 server/preferencias.json
 server/projetos.json
 server/qs-monitor.json
+server/cronometro-estado.json

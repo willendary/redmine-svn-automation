@@ -310,6 +310,264 @@ function atualizarTarefa(id, payload) {
     });
 }
 
+function normalizarTextoSimples(texto) {
+    return String(texto || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim()
+        .toLowerCase();
+}
+
+// Categorias de painel do SkyRMTT: apenas 1 tarefa "Em andamento" por categoria.
+function categoriaTrackerSkyRMTT(trackerNome) {
+    const norm = normalizarTextoSimples(trackerNome);
+    if (norm.includes('suporte')) return 'suporte';
+    if (norm.includes('planejamento')) return 'planejamento';
+    return 'desenvolvimento';
+}
+
+// Identifica a atividade de tempo adequada conforme o Tracker da tarefa (igual ao SkyRMTT).
+function resolverAtividadePorTracker(trackerNome, atividades = [], preferidaId = null) {
+    const lista = Array.isArray(atividades) ? atividades : [];
+    const idPref = Number(preferidaId);
+    if (Number.isInteger(idPref) && idPref > 0) {
+        if (lista.length === 0 || lista.some(a => Number(a.id) === idPref)) {
+            return idPref;
+        }
+    }
+
+    const norm = normalizarTextoSimples(trackerNome);
+    const buscarPorTermo = termo => lista.find(a => normalizarTextoSimples(a.nome).includes(termo));
+
+    let escolhida = null;
+    if (norm.includes('suporte')) {
+        escolhida = buscarPorTermo('suporte');
+    } else if (norm.includes('teste') && !norm.includes('retorno')) {
+        escolhida = buscarPorTermo('teste');
+    } else if (norm.includes('planejamento')) {
+        escolhida = buscarPorTermo('planejamento');
+    } else if (norm.includes('documenta')) {
+        escolhida = buscarPorTermo('documenta');
+    }
+
+    if (!escolhida) {
+        escolhida = buscarPorTermo('desenvolvimento')
+            || lista.find(a => Number(a.id) === ATIVIDADE_DESENVOLVIMENTO)
+            || lista.find(a => a.padrao)
+            || lista[0]
+            || null;
+    }
+
+    return escolhida ? Number(escolhida.id) : ATIVIDADE_DESENVOLVIMENTO;
+}
+
+// Fórmula idêntica ao UDFRedmine.pas (AtualizarPercentualConcluidoTarefa): múltiplos de 10.
+function calcularPercentualConcluidoSkyRMTT(horasEstimadas, horasGastas) {
+    const estimadas = Number(horasEstimadas) || 0;
+    const gastas = Number(horasGastas) || 0;
+    if (estimadas <= 0) return null;
+    if (gastas >= estimadas) return 100;
+    const pct = (gastas / estimadas) * 100;
+    return pct > 10 ? Math.round(pct / 10) * 10 : 0;
+}
+
+function temFlagSkyRMTT(entrada) {
+    const campos = entrada?.custom_fields;
+    if (!Array.isArray(campos)) return false;
+    return campos.some(cf => {
+        if (Number(cf.id) !== CF_SKYRMTT_ID) return false;
+        const val = String(cf.value ?? '').trim();
+        return val !== '' && val !== '0';
+    });
+}
+
+function obterEntradasTarefaDia(taskId, data = dataLocal()) {
+    return listarPaginado('/time_entries.json', 'time_entries', {
+        issue_id: String(taskId),
+        user_id: 'me',
+        spent_on: data
+    });
+}
+
+// Acumula horas na mesma entrada diária marcada com CF_SKYRMTT_ID=12 (igual ao SkyRMTT),
+// evitando múltiplos micro-lançamentos e preservando comentários existentes.
+async function acumularTempoSkyRMTT({
+    taskId,
+    horas,
+    comentario = '',
+    atividadeId = null,
+    tracker = '',
+    data = dataLocal(),
+    entradaPreferidaId = null,
+    forcarNovo = false
+}) {
+    const horasAdd = Math.round((Number(horas) || 0) * 100) / 100;
+    if (!Number.isFinite(horasAdd) || horasAdd <= 0) {
+        throw new Error('Quantidade de horas para acumular deve ser maior que zero.');
+    }
+
+    const [atividades, entradasDia, issueFallback] = await Promise.all([
+        obterAtividadesTempo().catch(() => []),
+        forcarNovo ? Promise.resolve([]) : obterEntradasTarefaDia(taskId, data).catch(() => []),
+        (!atividadeId && !tracker) ? obterIssue(taskId).catch(() => null) : Promise.resolve(null)
+    ]);
+
+    const idAtividade = resolverAtividadePorTracker(
+        tracker || issueFallback?.tracker?.name || '',
+        atividades,
+        atividadeId
+    );
+    const comentarioLimpo = String(comentario || '').trim();
+
+    const entradasSky = (entradasDia || [])
+        .filter(e => (!e.spent_on || e.spent_on === data) && temFlagSkyRMTT(e))
+        .sort((a, b) => Number(b.id) - Number(a.id));
+
+    let alvo = null;
+    if (!forcarNovo && entradasSky.length > 0) {
+        const preferida = entradaPreferidaId
+            ? entradasSky.find(e => Number(e.id) === Number(entradaPreferidaId))
+            : null;
+        const candidata = preferida || entradasSky[0];
+        const comentarioExistente = String(candidata.comments || '').trim();
+        const mesmaSessao = Boolean(preferida && Number(preferida.id) === Number(entradaPreferidaId));
+
+        // Se já havia outro comentário diferente de sessão anterior e o usuário informou um novo,
+        // cria entrada separada para não sobrescrever o histórico do lançamento anterior.
+        if (comentarioExistente && comentarioLimpo && comentarioExistente !== comentarioLimpo && !mesmaSessao) {
+            alvo = null;
+        } else {
+            alvo = candidata;
+        }
+    }
+
+    if (alvo) {
+        const horasAtuais = Number(alvo.hours) || 0;
+        const novasHoras = Math.round((horasAtuais + horasAdd) * 100) / 100;
+        const comentarioExistente = String(alvo.comments || '').trim();
+        const comentarioFinal = comentarioLimpo || comentarioExistente;
+        const atividadeAlvo = Number(alvo.activity?.id) || idAtividade;
+
+        await atualizarLancamentoTempo(alvo.id, {
+            horas: novasHoras,
+            comentario: comentarioFinal,
+            atividadeId: atividadeAlvo,
+            data,
+            skyrmtt: '1'
+        });
+
+        return {
+            modo: 'acumulado',
+            entryId: Number(alvo.id),
+            horasLancadas: horasAdd,
+            horasAcumuladasEntrada: novasHoras,
+            atividadeId: atividadeAlvo,
+            comentario: comentarioFinal,
+            data
+        };
+    }
+
+    const resp = await registrarTempo({
+        taskId: Number(taskId),
+        horas: horasAdd,
+        comentario: comentarioLimpo,
+        atividade: idAtividade,
+        data,
+        skyrmtt: '1'
+    });
+
+    return {
+        modo: 'novo',
+        entryId: Number(resp?.time_entry?.id) || null,
+        horasLancadas: horasAdd,
+        horasAcumuladasEntrada: horasAdd,
+        atividadeId: idAtividade,
+        comentario: comentarioLimpo,
+        data
+    };
+}
+
+function listarTarefasEmAndamento() {
+    return listarPaginado('/issues.json', 'issues', {
+        assigned_to_id: 'me',
+        status_id: String(STATUS.EM_ANDAMENTO),
+        sort: 'updated_on:desc'
+    });
+}
+
+// Coloca a tarefa "Em andamento" (status 2), preenche start_date se vazio e interrompe (status 7)
+// outras tarefas em andamento da mesma categoria (Desenvolvimento / Suporte / Planejamento).
+async function sincronizarInicioTarefaSkyRMTT(taskId, { interromperOutras = true, hoje = dataLocal() } = {}) {
+    const issue = await obterIssue(taskId);
+    const categoriaAlvo = categoriaTrackerSkyRMTT(issue?.tracker?.name);
+
+    const [emAndamento, usuario] = await Promise.all([
+        interromperOutras ? listarTarefasEmAndamento().catch(() => []) : Promise.resolve([]),
+        obterUsuarioAtual().catch(() => null)
+    ]);
+
+    const interrompidas = [];
+    if (interromperOutras) {
+        for (const outra of emAndamento) {
+            if (Number(outra.id) === Number(taskId)) continue;
+            if (categoriaTrackerSkyRMTT(outra.tracker?.name) !== categoriaAlvo) continue;
+            try {
+                await atualizarTarefa(outra.id, { status_id: STATUS.INTERROMPIDA });
+                interrompidas.push(Number(outra.id));
+            } catch (_) {
+                // Ignora bloqueios de workflow específicos de outros projetos
+            }
+        }
+    }
+
+    const campos = {};
+    if (!issue?.status?.is_closed && Number(issue?.status?.id) !== STATUS.EM_ANDAMENTO) {
+        campos.status_id = STATUS.EM_ANDAMENTO;
+        if (usuario?.id && Number(issue?.assigned_to?.id) !== Number(usuario.id)) {
+            campos.assigned_to_id = Number(usuario.id);
+        }
+    }
+    if (!issue?.start_date) {
+        campos.start_date = hoje;
+    }
+
+    let atualizada = false;
+    if (Object.keys(campos).length > 0) {
+        try {
+            await atualizarTarefa(taskId, campos);
+            atualizada = true;
+        } catch (_) {
+            // Se o workflow do projeto bloquear status/data, não impede o cronômetro de rodar
+        }
+    }
+
+    return { issue, atualizada, campos, interrompidas };
+}
+
+// Atualiza automaticamente o done_ratio (múltiplos de 10) conforme horas gastas vs estimadas.
+async function atualizarProgressoTarefaSkyRMTT(taskId) {
+    const issue = await obterIssue(taskId);
+    const atual = Number(issue?.done_ratio) || 0;
+
+    let novoPct = null;
+    if (Number(issue?.status?.id) === STATUS.RESOLVIDA) {
+        novoPct = 100;
+    } else {
+        novoPct = calcularPercentualConcluidoSkyRMTT(issue?.estimated_hours, issue?.spent_hours);
+    }
+
+    if (novoPct === null || novoPct === atual) {
+        return { atualizado: false, doneRatio: atual, issue };
+    }
+
+    try {
+        await atualizarTarefa(taskId, { done_ratio: novoPct });
+        return { atualizado: true, doneRatio: novoPct, issue };
+    } catch (_) {
+        return { atualizado: false, doneRatio: atual, issue };
+    }
+}
+
 function obterInicioEFimDaSemana(data = new Date()) {
     const d = new Date(data);
     const day = d.getDay();
@@ -603,5 +861,14 @@ module.exports = {
     contarDiasUteis,
     obterDadosSprintAtual,
     obterHistoricoSprints,
-    CF_SKYRMTT_ID
+    CF_SKYRMTT_ID,
+    categoriaTrackerSkyRMTT,
+    resolverAtividadePorTracker,
+    calcularPercentualConcluidoSkyRMTT,
+    temFlagSkyRMTT,
+    obterEntradasTarefaDia,
+    acumularTempoSkyRMTT,
+    listarTarefasEmAndamento,
+    sincronizarInicioTarefaSkyRMTT,
+    atualizarProgressoTarefaSkyRMTT
 };

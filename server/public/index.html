@@ -4,13 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sky Redmine Workspace</title>
-<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=20261215-1">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=20261222-1" id="app-favicon">
 <meta name="theme-color" content="#005ca9">
 <link rel="manifest" href="/manifest.json">
-<link rel="stylesheet" href="/tailwind.css?v=20261215-1">
-<link rel="stylesheet" href="/interface.css?v=20261215-1">
-<script src="/comum.js?v=20261215-1"></script>
-<script src="/interface.js?v=20261215-1"></script>
+<link rel="stylesheet" href="/tailwind.css?v=20261222-1">
+<link rel="stylesheet" href="/interface.css?v=20261222-1">
+<script src="/comum.js?v=20261222-1"></script>
+<script src="/interface.js?v=20261222-1"></script>
 </head>
 <body>
   <nav class="sidebar" id="nav" aria-label="Navegação principal"></nav>
@@ -25,6 +25,7 @@
       </div>
     </div>
     <div class="topbar-right app-bar-right">
+      <div class="crono-topbar-wrap" id="cronoTopbarWidget" aria-live="polite"></div>
       <button type="button" class="global-search-btn" id="globalSearchBtn" aria-label="Busca global">
         <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0"/></svg>
         <span>Buscar...</span><kbd>Ctrl K</kbd>
@@ -42,15 +43,16 @@
   </header>
 
   <div class="pagina pagina-larga" id="pagina-shell">
+    <div id="cronoLimboBanner" class="crono-limbo-container" role="region" aria-label="Alerta de registro de horas"></div>
     <main id="conteudo" tabindex="-1"></main>
   </div>
 
   <div id="modal-root"></div>
 
-  <script src="/router.js?v=20261215-1"></script>
+  <script src="/router.js?v=20261222-1"></script>
   <script>
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-      navigator.serviceWorker.register('/sw.js?v=20261215-1').catch(() => {});
+      navigator.serviceWorker.register('/sw.js?v=20261222-1').catch(() => {});
     }
   </script>
 </body>

@@ -1,22 +1,23 @@
 /* Sky Redmine Workspace — Design System (modular)
    Mantenha este arquivo como entry point. Os módulos ficam em css/.
 */
-@import url('./css/tokens.css?v=20261215-1');
-@import url('./css/base.css?v=20261215-1');
-@import url('./css/sidebar.css?v=20261215-1');
-@import url('./css/topbar.css?v=20261215-1');
-@import url('./css/buttons.css?v=20261215-1');
-@import url('./css/cards.css?v=20261215-1');
-@import url('./css/tabs.css?v=20261215-1');
-@import url('./css/tables.css?v=20261215-1');
-@import url('./css/forms.css?v=20261215-1');
-@import url('./css/modals.css?v=20261215-1');
-@import url('./css/layout.css?v=20261215-1');
-@import url('./css/tasks.css?v=20261215-1');
-@import url('./css/qs.css?v=20261215-1');
-@import url('./css/config.css?v=20261215-1');
-@import url('./css/logs.css?v=20261215-1');
-@import url('./css/diff.css?v=20261215-1');
-@import url('./css/search.css?v=20261215-1');
-@import url('./css/utilities.css?v=20261215-1');
-@import url('./css/responsive.css?v=20261215-1');
+@import url('./css/tokens.css?v=20261222-1');
+@import url('./css/base.css?v=20261222-1');
+@import url('./css/sidebar.css?v=20261222-1');
+@import url('./css/topbar.css?v=20261222-1');
+@import url('./css/buttons.css?v=20261222-1');
+@import url('./css/cards.css?v=20261222-1');
+@import url('./css/tabs.css?v=20261222-1');
+@import url('./css/tables.css?v=20261222-1');
+@import url('./css/forms.css?v=20261222-1');
+@import url('./css/modals.css?v=20261222-1');
+@import url('./css/layout.css?v=20261222-1');
+@import url('./css/tasks.css?v=20261222-1');
+@import url('./css/qs.css?v=20261222-1');
+@import url('./css/cronometro.css?v=20261222-1');
+@import url('./css/config.css?v=20261222-1');
+@import url('./css/logs.css?v=20261222-1');
+@import url('./css/diff.css?v=20261222-1');
+@import url('./css/search.css?v=20261222-1');
+@import url('./css/utilities.css?v=20261222-1');
+@import url('./css/responsive.css?v=20261222-1');

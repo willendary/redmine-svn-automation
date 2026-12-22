@@ -92,10 +92,62 @@ const qsDadosDefault = {
   novasNotificacoes: []
 };
 
+const cronoEstadoPadrao = {
+  success: true,
+  agora: '2026-12-22T21:15:00.000Z',
+  ativa: null,
+  ultimaTarefa: { taskId: 93555, assunto: longSubject, projeto: 'Equipe Financeiro', tracker: 'Defeito', sprint: '2026-23 (03/11 a 14/11)', atividadeId: 9, data: hojeIso },
+  pendentesOffline: 0,
+  totalHorasSalvasHoje: 3.6,
+  totalHorasHojeEfetivo: 3.6,
+  metaDiaria: 7,
+  jornada: {
+    hojeIso,
+    ehDiaUtil: true,
+    fase: 'apos_expediente',
+    emTurno: false,
+    temIntervalo: true,
+    turnoAtual: null,
+    proximoTurno: null,
+    expediente: { manhaInicio: '08:30', manhaFim: '12:00', tardeInicio: '13:30', tardeFim: '18:00' },
+    gravandoAgora: false,
+    pausadoAgora: false,
+    encerradoHoje: false,
+    silenciado: false,
+    silenciadoAte: null,
+    emLimbo: false,
+    emLimboAtivo: false,
+    emLimboSilenciado: false,
+    limboDesde: null,
+    segundosSemRegistro: 0,
+    minutosSemRegistro: 0
+  },
+  preferencias: {
+    alertaLimbo: true,
+    notificacaoWindows: true,
+    alertaSonoro: false,
+    toleranciaLimboMin: 3,
+    intervaloAlertaLimboMin: 10,
+    autoFinalizarTurno: true,
+    autoIniciarTurno: false,
+    autoSaveMinutos: 10,
+    sincronizarStatusRedmine: true
+  }
+};
+
 const routes = {
   '/config-redmine': { configurado: true, url: 'https://redmine.example' },
   '/preferencias': preferences,
   '/projetos': { success: true, projetos: [{ chave: 'financeiro', branch: 'Financeiro', tag: 'financeiro', padrao: true }] },
+  '/cronometro/estado': cronoEstadoPadrao,
+  '/cronometro/iniciar': { ...cronoEstadoPadrao, ativa: { taskId: 93555, assunto: longSubject, projeto: 'Equipe Financeiro', tracker: 'Defeito', sprint: '2026-23 (03/11 a 14/11)', atividadeId: 9, comentario: '', pausado: false, segundosTotaisSessao: 120, segundosNaoSalvos: 120, horasJaSalvasHojeTarefa: 3.6, horasHojeTarefaEfetiva: 3.63 }, jornada: { ...cronoEstadoPadrao.jornada, fase: 'turno_manha', emTurno: true, gravandoAgora: true } },
+  '/cronometro/pausar': { ...cronoEstadoPadrao, ativa: { taskId: 93555, assunto: longSubject, pausado: true, segundosTotaisSessao: 120 } },
+  '/cronometro/retomar': { ...cronoEstadoPadrao, ativa: { taskId: 93555, assunto: longSubject, pausado: false, segundosTotaisSessao: 120 } },
+  '/cronometro/parar': cronoEstadoPadrao,
+  '/cronometro/salvar-agora': cronoEstadoPadrao,
+  '/cronometro/sessao': cronoEstadoPadrao,
+  '/cronometro/silenciar': { ...cronoEstadoPadrao, jornada: { ...cronoEstadoPadrao.jornada, emLimbo: true, emLimboAtivo: false, emLimboSilenciado: true, silenciado: true, silenciadoAte: '2026-12-22T12:00:00.000Z' } },
+  '/cronometro/testar-alerta': { success: true, alerta: { tipo: 'limbo', titulo: 'Teste Limbo', mensagem: 'Simulação' } },
   '/qs/notificacoes': { success: true, naoLidas: 1, noQsAgora: 1, emTesteAgora: 0, notificacoes: [qsNotifFake], notificacaoNavegador: true, ultimaVerificacao: '2026-12-15T14:30:00Z', monitorAtivo: true },
   '/qs/dados': qsDadosDefault,
   '/qs/verificar': qsDadosDefault,
@@ -788,4 +840,81 @@ test('qs: exibe tarefas no QS, abre parecer concluído, sino na topbar e marca n
     && r.search.includes('escopo=projeto')
     && r.search.includes('projeto=Equipe+Im%C3%B3veis')));
   assert.deepEqual(errors, []);
+});
+
+test('limbo e cronômetro SkyRMTT: exibe banner global de Limbo, recupera tempo esquecido e configura horários da jornada', async t => {
+  const estadoEmLimbo = {
+    ...cronoEstadoPadrao,
+    jornada: {
+      ...cronoEstadoPadrao.jornada,
+      fase: 'turno_manha',
+      emTurno: true,
+      turnoAtual: { id: 'manha', nome: 'Turno da manhã', inicio: '08:30', fim: '12:00', inicioMin: 510, fimMin: 720 },
+      emLimbo: true,
+      emLimboAtivo: true,
+      limboDesde: '2026-12-22T11:30:00.000Z',
+      segundosSemRegistro: 1500,
+      minutosSemRegistro: 25
+    }
+  };
+
+  const { document, window, requests, errors } = await open(t, 'pendentes', {
+    routes: {
+      '/cronometro/estado': estadoEmLimbo
+    }
+  });
+
+  // 1) Mesmo na tela /pendentes, o pill na topbar e o banner global de Limbo aparecem com destaque
+  const topbarCrono = document.getElementById('cronoTopbarWidget');
+  const bannerLimbo = document.getElementById('cronoLimboBanner');
+  assert.match(topbarCrono.textContent, /LIMBO/);
+  assert.match(bannerLimbo.textContent, /VOCÊ ESTÁ NO LIMBO/);
+  assert.match(bannerLimbo.textContent, /25 min/);
+  assert.match(bannerLimbo.textContent, /Turno da manhã \(08:30–12:00\)/);
+
+  // 2) Clicar em "Iniciar T#93555 (+25 min do limbo)" envia recuperarLimbo: true e remove o banner de Limbo
+  const btnRecuperar = bannerLimbo.querySelector('[data-crono-acao="iniciar-ultima-recuperando"]');
+  assert.ok(btnRecuperar, 'Botão de recuperar tempo do limbo deve estar visível');
+  btnRecuperar.click();
+  await flush(50);
+
+  const reqIniciar = requests.find(r => r.pathname === '/cronometro/iniciar' && r.method === 'POST');
+  assert.ok(reqIniciar, 'Deve chamar POST /cronometro/iniciar');
+  assert.deepEqual(JSON.parse(reqIniciar.body), { taskId: 93555, recuperarLimbo: true });
+  assert.equal(bannerLimbo.textContent.trim(), '', 'Banner de Limbo deve sumir assim que o cronômetro inicia');
+  assert.match(topbarCrono.textContent, /T#93555/);
+
+  // 3) Navega para /config com campos de horário (tipo time) e salva jornada
+  const prefsComJornada = {
+    secoes: [
+      {
+        id: 'jornadaHoras',
+        titulo: 'Jornada de trabalho, cronômetro e alertas de Limbo',
+        configuracoes: [
+          { id: 'jornadaAlertaLimbo', tipo: 'switch', titulo: 'Alertar Limbo', valor: true },
+          { id: 'jornadaManhaInicio', tipo: 'time', titulo: 'Início manhã', valor: '08:30' },
+          { id: 'jornadaTardeFim', tipo: 'time', titulo: 'Fim tarde', valor: '18:00' }
+        ]
+      }
+    ]
+  };
+  const cfg = await open(t, 'config', {
+    routes: {
+      '/preferencias': prefsComJornada
+    }
+  });
+  const inputManha = cfg.document.querySelector('input[type="time"][data-preferencia="jornadaManhaInicio"]');
+  assert.ok(inputManha, 'Campo de horário início da manhã deve ser renderizado em /config');
+  assert.equal(inputManha.value, '08:30');
+  inputManha.value = '08:00';
+  inputManha.dispatchEvent(new cfg.window.Event('input', { bubbles: true }));
+  const btnSalvar = cfg.document.getElementById('salvar-preferencias');
+  assert.equal(btnSalvar.disabled, false);
+  btnSalvar.click();
+  await flush(50);
+  const reqPutPrefs = cfg.requests.find(r => r.pathname === '/preferencias' && r.method === 'PUT');
+  assert.ok(reqPutPrefs);
+  assert.equal(JSON.parse(reqPutPrefs.body).jornadaManhaInicio, '08:00');
+  assert.deepEqual(errors, []);
+  assert.deepEqual(cfg.errors, []);
 });
